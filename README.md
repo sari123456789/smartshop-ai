@@ -111,6 +111,18 @@ category starts a new search:
 - "Show more" skips the products already shown.
 - A reset still requires an explicit request.
 
+**Category integrity, enforced in C#.**
+- C# does not rely on the model to change the category. If the current message names exactly one catalog
+  category (matched against the Hebrew names in the `Categories` table, with singular/plural forms, ignoring
+  negated mentions), and the resulting filters search a different category, the change is rejected.
+  The agent must then set the category or ask.
+- Every card, recommendation or alternative, is re-checked against the active hard filters before it is shown.
+- A rejected search changes nothing: it leaves no new filters, no new filter version and no receipt. The agent
+  gets an explicit error ("Set category to 'shoes'") and can retry. `find_alternatives` applies the same guard, so
+  alternatives cannot come from the stale category either.
+- If the model keeps repeating the mistake, the run stops at the existing call limits (`MAX_TOOL_CALLS` /
+  `MAX_MODEL_CALLS`). The user then gets an error response with no products.
+
 All conversation state is owned by C#. No extra LLM call is needed for any of this.
 
 Embeddings are stored as `real[]` and compared by cosine similarity in memory over the already-filtered
@@ -172,8 +184,8 @@ answers are clearly labelled as mock. To use real Gemini locally, set `AI_MODE=v
 
 | Suite | Command | Result (latest local run) |
 |---|---|---|
-| .NET integration (Testcontainers PostgreSQL) | `dotnet test tests/SmartShop.Api.IntegrationTests` | 153 passed |
-| Python (unit + integration against the local API) | `cd ai-service; .\.venv\Scripts\python -m pytest -q` | 70 passed |
+| .NET integration (Testcontainers PostgreSQL) | `dotnet test tests/SmartShop.Api.IntegrationTests` | 172 passed |
+| Python (unit + integration against the local API) | `cd ai-service; .\.venv\Scripts\python -m pytest -q` | 72 passed |
 | Angular (Vitest) | `cd frontend; npx ng test --watch=false` | 45 passed |
 
 ## Deploy to Google Cloud
@@ -238,6 +250,10 @@ More detail: [docs/phase7a-production-readiness.md](docs/phase7a-production-read
   is shown as an alternative without evidence. This is a deliberately conservative rule.
 - Negation handling is a fixed window (3 words after לא/אין/בלי/ללא/אינו...). Long-distance or implicit negation
   is not detected.
+- Category detection uses the catalog's Hebrew category names only. A message that names a product type
+  without using a category word ("סניקרס", "מגפונים") is not enforced and relies on the model.
+- Tool arguments are not logged (they contain user words). Searches log only catalog slugs, field names and
+  counts.
 - "Show more" skips only the products from the previous answer. A third request may repeat products from the first.
 - The evaluation set is small (16 queries, a 40-product catalog, one annotator). It shows a direction, not a
   statistical guarantee.

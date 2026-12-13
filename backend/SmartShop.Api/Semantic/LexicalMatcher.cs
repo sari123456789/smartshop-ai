@@ -11,7 +11,7 @@ namespace SmartShop.Api.Semantic;
 public static class LexicalMatcher
 {
     private const string PrefixLetters = "והבלמשכ";
-    // Longest first; only the first matching suffix is removed. Written in normalized form (final ם -> מ).
+    // Written in normalized form (final ם -> מ).
     private static readonly string[] Suffixes = ["יות", "ות", "ימ", "ית", "ה", "י", "ת"];
     // Normalized with Words() so final letters (עם -> עמ) compare like the text they are matched against.
     private static readonly HashSet<string> FunctionWords = new(new[]
@@ -53,7 +53,7 @@ public static class LexicalMatcher
         Sentences(text).SelectMany(sentence =>
         {
             var words = Words(sentence);
-            var negated = NegatedPositions(words);
+            var negated = NegatedPositions(sentence);
             return words.Where((word, index) => !negated[index] && !NegationWords.Contains(word));
         }).ToArray();
 
@@ -71,7 +71,7 @@ public static class LexicalMatcher
         foreach (var sentence in Sentences(text))
         {
             var words = Words(sentence);
-            var negated = NegatedPositions(words);
+            var negated = NegatedPositions(sentence);
             for (var start = 0; start + needle.Count <= words.Count; start++)
             {
                 if (needle.Select((word, offset) => words[start + offset] == word).All(equal => equal)
@@ -153,20 +153,30 @@ public static class LexicalMatcher
     private static IEnumerable<string> Sentences(string? text) =>
         (text ?? "").Split(['.', '!', '?', ';', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
-    private static bool[] NegatedPositions(IReadOnlyList<string> words)
+    /// <summary>
+    /// One flag per word of the sentence (same order as Words(sentence)). A comma closes the scope of a
+    /// negation: in "לא נעליים, חצאית" only "נעליים" is negated.
+    /// </summary>
+    private static bool[] NegatedPositions(string sentence)
     {
-        var negated = new bool[words.Count];
-        for (var index = 0; index < words.Count; index++)
+        var flags = new List<bool>();
+        foreach (var clause in sentence.Split(','))
         {
-            if (NegationWords.Contains(words[index]))
+            var words = Words(clause);
+            var negated = new bool[words.Count];
+            for (var index = 0; index < words.Count; index++)
             {
-                for (var next = index + 1; next <= Math.Min(index + NegationWindow, words.Count - 1); next++)
+                if (NegationWords.Contains(words[index]))
                 {
-                    negated[next] = true;
+                    for (var next = index + 1; next <= Math.Min(index + NegationWindow, words.Count - 1); next++)
+                    {
+                        negated[next] = true;
+                    }
                 }
             }
+            flags.AddRange(negated);
         }
-        return negated;
+        return flags.ToArray();
     }
 
     private static HashSet<string> Forms(string word)
@@ -176,14 +186,18 @@ public static class LexicalMatcher
         {
             forms.Add(word[1..]);
         }
-        foreach (var form in forms.ToArray())
+        // Every matching suffix, applied up to twice: "חצאיות" -> "חצאי" (matches "חצאית"),
+        // "נעליים" -> "נעלי" -> "נעל" (matches "נעל"). Stems keep at least two letters.
+        for (var round = 0; round < 2; round++)
         {
-            foreach (var suffix in Suffixes)
+            foreach (var form in forms.ToArray())
             {
-                if (form.EndsWith(suffix, StringComparison.Ordinal) && form.Length - suffix.Length >= 2)
+                foreach (var suffix in Suffixes)
                 {
-                    forms.Add(form[..^suffix.Length]);
-                    break;
+                    if (form.EndsWith(suffix, StringComparison.Ordinal) && form.Length - suffix.Length >= 2)
+                    {
+                        forms.Add(form[..^suffix.Length]);
+                    }
                 }
             }
         }

@@ -135,3 +135,55 @@ async def test_vertex_failure_is_explicit_without_mock_fallback(caplog: pytest.L
     assert response.ai_mode == "vertex" and response.error_code == "model_unavailable"
     assert MOCK_LABEL not in response.message
     assert response.recommended_variant_ids == [] and response.tool_executions == []
+
+
+async def test_forgotten_category_change_is_rejected_and_can_be_corrected() -> None:
+    """Gemini-like failure the mock never produces: the user names a new category but the model sends
+    only a preference. C# must reject it deterministically; the agent then sets the category and recovers."""
+    calls: list[dict] = []
+
+    def planner(request):
+        responses = function_responses(request)
+        if not responses:
+            return call("search_products", {"changes": [
+                {"field": "preference.feature", "op": "set", "value": "קלות", "evidence": "קלות"}]})
+        name, payload = responses[-1]
+        content = payload.get("structuredContent") or {}
+        calls.append(content)
+        if content.get("status") == "rejected" and len(calls) == 1:
+            return call("search_products", {"changes": [
+                {"field": "category", "op": "set", "value": "shoes", "evidence": "נעליים"},
+                {"field": "preference.feature", "op": "set", "value": "קלות", "evidence": "קלות"}]})
+        return final("clarification")
+
+    run_id = create_run("נעליים קלות", filters={"category": "skirts"})
+    await AgentService(make_settings(), model_factory=lambda: ScriptedLlm(planner=planner)).chat(make_request("נעליים קלות", run_id))
+
+    assert calls[0]["status"] == "rejected" and any("'shoes'" in error for error in calls[0]["errors"])
+    assert calls[1]["status"] == "ok"
+    assert calls[1]["appliedFilters"]["category"] == "shoes"
+    assert calls[1]["results"] and all(item["categorySlug"] == "shoes" for item in calls[1]["results"])
+
+
+async def test_repeating_the_category_mistake_is_bounded_and_shows_no_products() -> None:
+    """A model that never fixes the category: every search is rejected, the run stops at the configured
+    call limits, and the user gets an error response with no product IDs."""
+    searches: list[dict] = []
+
+    def planner(request):
+        responses = function_responses(request)
+        if responses:
+            searches.append((responses[-1][1].get("structuredContent") or {}))
+        return call("search_products", {"changes": [
+            {"field": "preference.feature", "op": "set", "value": "קלות", "evidence": "קלות"}]})
+
+    settings = make_settings()
+    run_id = create_run("נעליים קלות", filters={"category": "skirts"})
+    status, response = await AgentService(settings, model_factory=lambda: ScriptedLlm(planner=planner)).chat(
+        make_request("נעליים קלות", run_id))
+
+    assert response.response_type == "error" and response.error_code == "limit_exceeded"
+    assert status >= 400
+    assert searches and all(item.get("status") == "rejected" for item in searches)
+    assert len(response.tool_executions) <= settings.max_tool_calls
+    assert response.recommended_variant_ids == [] and response.alternative_variant_ids == []

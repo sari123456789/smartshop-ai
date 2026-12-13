@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using SmartShop.Api.Data;
+using SmartShop.Api.Semantic;
 
 namespace SmartShop.Api.Agent;
 
@@ -32,18 +33,21 @@ public sealed record FilterChange
 /// <summary>Allowed catalog values, loaded from the database.</summary>
 /// <param name="CategorySizes">Size combinations that active products of each category actually use.</param>
 /// <param name="CategoryAudiences">Target audiences that active products of each category actually use.</param>
+/// <param name="CategoryNames">Hebrew display name of each category slug (from the Categories table).</param>
 public sealed record CatalogVocabulary(
     IReadOnlySet<string> Categories,
     IReadOnlySet<string> Colors,
     IReadOnlySet<(string Value, string SizeType, string SizeSystem)> Sizes,
     IReadOnlyDictionary<string, IReadOnlySet<(string Value, string SizeType, string SizeSystem)>>? CategorySizes = null,
-    IReadOnlyDictionary<string, IReadOnlySet<string>>? CategoryAudiences = null)
+    IReadOnlyDictionary<string, IReadOnlySet<string>>? CategoryAudiences = null,
+    IReadOnlyDictionary<string, string>? CategoryNames = null)
 {
     public static readonly IReadOnlySet<string> TargetAudiences = new HashSet<string>(["women", "men", "unisex"]);
 
     public static async Task<CatalogVocabulary> LoadAsync(SmartShopDbContext db, CancellationToken cancellationToken)
     {
-        var categories = await db.Categories.AsNoTracking().Select(category => category.Slug).ToListAsync(cancellationToken);
+        var categoryNames = await db.Categories.AsNoTracking().ToDictionaryAsync(category => category.Slug, category => category.NameHe, cancellationToken);
+        var categories = categoryNames.Keys.ToList();
         var colors = await db.Colors.AsNoTracking().Select(color => color.Slug).ToListAsync(cancellationToken);
         var sizes = await db.Sizes.AsNoTracking()
             .Select(size => new { size.Value, size.SizeType, size.SizeSystem })
@@ -67,7 +71,8 @@ public sealed record CatalogVocabulary(
                 group => (IReadOnlySet<(string, string, string)>)group.Select(row => (row.Value, row.SizeType, row.SizeSystem)).ToHashSet()),
             categoryAudiences.GroupBy(row => row.Slug).ToDictionary(
                 group => group.Key,
-                group => (IReadOnlySet<string>)group.Select(row => row.TargetAudience).ToHashSet(StringComparer.Ordinal)));
+                group => (IReadOnlySet<string>)group.Select(row => row.TargetAudience).ToHashSet(StringComparer.Ordinal)),
+            categoryNames);
     }
 
     /// <summary>Women and men also see unisex products.</summary>
@@ -219,6 +224,14 @@ public static partial class FilterPatcher
             explicitlySet.Add(field);
         }
 
+        // Deterministic guard against the model searching a different category than the user just named.
+        var named = NamedCategories(userMessage, vocabulary);
+        if (errors.Count == 0 && named.Count == 1 && filters.Category != named[0])
+        {
+            errors.Add($"The current message names the category '{named[0]}', but the resulting filters search " +
+                $"'{filters.Category ?? "all categories"}'. Set category to '{named[0]}' (it starts a new search) or ask the user.");
+        }
+
         var dropped = new List<string>();
         filters = DropInapplicable(filters, vocabulary, explicitlySet, dropped, errors);
 
@@ -254,6 +267,24 @@ public static partial class FilterPatcher
         var preferencesChanged = preferences.Count != state.Preferences.Count
             || preferences.Any(pair => !state.Preferences.TryGetValue(pair.Key, out var value) || value != pair.Value);
         return new FilterPatchResult(filters, preferences, filters != state.Filters, preferencesChanged, resetApplied, [], dropped);
+    }
+
+    /// <summary>
+    /// Categories the user names in the current message, matched against the catalog's own Hebrew category
+    /// names (singular/plural and prefixes via LexicalMatcher). Negated mentions ("לא נעליים") do not count.
+    /// </summary>
+    public static IReadOnlyList<string> NamedCategories(string userMessage, CatalogVocabulary vocabulary)
+    {
+        if (vocabulary.CategoryNames is null)
+        {
+            return [];
+        }
+        var words = LexicalMatcher.AffirmedWords(userMessage);
+        return vocabulary.CategoryNames
+            .Where(pair => LexicalMatcher.ContentTerms(pair.Value) is { Count: > 0 } terms && terms.All(term => LexicalMatcher.ContainsTerm(words, term)))
+            .Select(pair => pair.Key)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
     }
 
     /// <summary>A different category with evidence, replacing an existing one, starts a new search topic.</summary>

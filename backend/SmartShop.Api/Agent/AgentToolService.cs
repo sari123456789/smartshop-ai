@@ -11,7 +11,7 @@ namespace SmartShop.Api.Agent;
 /// Business logic behind the session-aware MCP tools. Every call is bound to a server-issued AgentRun,
 /// updates only that run's working state, and records a receipt of what was actually returned.
 /// </summary>
-public sealed class AgentToolService(SmartShopDbContext db, ICatalogService catalog, AgentRunStore runs, SemanticRanker ranker)
+public sealed class AgentToolService(SmartShopDbContext db, ICatalogService catalog, AgentRunStore runs, SemanticRanker ranker, ILogger<AgentToolService>? logger = null)
 {
     public const int MaxResults = 10;
     // Distinct products per search page; the candidate pool (below) is separate.
@@ -35,6 +35,9 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
             var patch = FilterPatcher.Apply(state, changes, run.UserMessage, vocabulary);
             if (!patch.IsValid)
             {
+                // Counts and catalog slugs only: error texts can echo model-proposed values derived from user words.
+                logger?.LogInformation("search_products {RunId}: rejected errors={ErrorCount} namedCategory={Named} filterCategory={Category}",
+                    runId, patch.Errors.Count, string.Join(",", FilterPatcher.NamedCategories(run.UserMessage, vocabulary)), state.Filters.Category ?? "(none)");
                 return new AgentSearchResult("rejected", state.FilterVersion, state.Filters, state.Preferences, patch.Errors, null, []);
             }
 
@@ -91,10 +94,26 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
                 ProductIds = page.Select(item => item.ProductId).ToArray()
             };
             receipts.Add(receipt);
+            // Diagnostics without user content: catalog slugs, field names and counts only.
+            logger?.LogInformation(
+                "search_products {RunId}: category={Category} fields={Fields} preferences={PreferenceCount} dropped={Dropped} ranking={Ranking} candidates={Candidates} returned={Returned}",
+                runId, state.Filters.Category ?? "(none)", string.Join(",", ActiveFields(state.Filters)), state.Preferences.Count,
+                string.Join(",", patch.DroppedFields), ranking.Status, ranking.Products.Count, page.Length);
             return new AgentSearchResult("ok", state.FilterVersion, state.Filters, state.Preferences, [], receipt.ReceiptId, page,
                 ranking.Status, ranking.Products.Count, ranking.MissingEmbeddingProductIds,
                 shown.Count, page.Length < remaining.Length, patch.DroppedFields);
         }, cancellationToken);
+    }
+
+    private static IEnumerable<string> ActiveFields(SearchFilters filters)
+    {
+        if (filters.Color is not null) yield return "color";
+        if (filters.Size is not null) yield return "size";
+        if (filters.SizeType is not null) yield return "sizeType";
+        if (filters.SizeSystem is not null) yield return "sizeSystem";
+        if (filters.TargetAudience is not null) yield return "targetAudience";
+        if (filters.MinPrice is not null) yield return "minPrice";
+        if (filters.MaxPrice is not null) yield return "maxPrice";
     }
 
     private static AgentProductItem ToProductItem(RankedProduct ranked) => new(
@@ -111,9 +130,15 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
             throw new ValidationException("relaxationType must be either 'price' or 'color'.");
         }
 
-        return runs.UpdateAsync(runId, async (_, state, receipts) =>
+        return runs.UpdateAsync(runId, async (run, state, receipts) =>
         {
             var filters = state.Filters;
+            // Same guard as search: alternatives must never come from a category other than the one just named.
+            var named = FilterPatcher.NamedCategories(run.UserMessage, await CatalogVocabulary.LoadAsync(db, cancellationToken));
+            if (named.Count == 1 && filters.Category != named[0])
+            {
+                throw new ValidationException($"The current message names the category '{named[0]}'. Run search_products with category '{named[0]}' first.");
+            }
             if (relaxation == "price" && !filters.MaxPrice.HasValue)
             {
                 throw new ValidationException("Price relaxation requires an approved maxPrice.");
