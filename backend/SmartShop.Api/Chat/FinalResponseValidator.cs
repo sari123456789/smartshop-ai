@@ -3,6 +3,7 @@ using SmartShop.Api.Agent;
 using SmartShop.Api.Data;
 using SmartShop.Api.DTOs;
 using SmartShop.Api.Mcp;
+using SmartShop.Api.Semantic;
 
 namespace SmartShop.Api.Chat;
 
@@ -25,6 +26,7 @@ public sealed class ResponseValidationException(string reason) : Exception(reaso
 public sealed class FinalResponseValidator(SmartShopDbContext db)
 {
     private static readonly CultureInfo Hebrew = CultureInfo.GetCultureInfo("he-IL");
+    private const int MaxEvidenceChars = 200;
 
     public async Task<ValidatedDecision> ValidateAsync(WorkingState state, IReadOnlyList<ToolReceipt> receipts, AiChatResponse decision, CancellationToken cancellationToken)
     {
@@ -39,12 +41,31 @@ public sealed class FinalResponseValidator(SmartShopDbContext db)
                 Require(exact.Length > 0 && alternative.Length == 0 && referenced.Length == 0, "recommendations must contain only exact variant IDs.");
                 var receipt = receipts.LastOrDefault(item => item.Tool == ReceiptTool.Search);
                 RequireAuthorized(receipt, state, exact);
-                var cards = await BuildCardsAsync(exact, 1, (product, variant) => VariantLookup.Matches(product, variant, state.Filters), _ => null, cancellationToken);
-                return cards.Count == 0
-                    ? NoLongerAvailable()
-                    : new ValidatedDecision(ResponseTypes.Recommendations,
-                        cards.Count == 1 ? "מצאתי מוצר אחד שמתאים לכל הדרישות:" : $"מצאתי {cards.Count} מוצרים שמתאימים לכל הדרישות:",
+                var grade = state.Preferences.Count == 0
+                    ? null
+                    : GradeEvidence(decision.RecommendationEvidence, state.Preferences.Values.ToArray());
+                var cards = await BuildCardsAsync(exact, 1, (product, variant) => VariantLookup.Matches(product, variant, state.Filters), _ => null, cancellationToken, grade);
+                if (cards.Count == 0)
+                {
+                    return NoLongerAvailable();
+                }
+                if (grade is null)
+                {
+                    return new ValidatedDecision(ResponseTypes.Recommendations, RecommendationMessage(cards, state.Preferences),
                         cards, [], null, ToReferences(cards, ResultKind.Exact));
+                }
+
+                // Only products with verified evidence are recommendations. The rest pass every hard filter but
+                // are shown as alternatives, numbered after the recommendations (positions stay unique).
+                var verified = cards.Where(card => card.PreferenceMatch == PreferenceMatches.Matched)
+                    .Select((card, index) => card with { Position = index + 1 }).ToList();
+                var unverified = cards.Where(card => card.PreferenceMatch != PreferenceMatches.Matched)
+                    .Select((card, index) => card with { Position = verified.Count + index + 1 }).ToList();
+                return new ValidatedDecision(
+                    verified.Count > 0 ? ResponseTypes.Recommendations : ResponseTypes.Alternatives,
+                    RecommendationMessage(cards, state.Preferences),
+                    verified, unverified, null,
+                    [.. ToReferences(verified, ResultKind.Exact), .. ToReferences(unverified, ResultKind.Alternative)]);
             }
             case ResponseTypes.Alternatives:
             {
@@ -115,7 +136,8 @@ public sealed class FinalResponseValidator(SmartShopDbContext db)
         int firstPosition,
         Func<ProductCatalogDto, ProductVariantDto, bool> isValid,
         Func<ProductVariantDto, string?> difference,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<ProductCatalogDto, ProductCard, ProductCard>? annotate = null)
     {
         var cards = new List<ProductCard>();
         foreach (var variantId in variantIds)
@@ -124,10 +146,56 @@ public sealed class FinalResponseValidator(SmartShopDbContext db)
             // Inactive, out-of-stock, or price/attribute drift since the tool call: silently excluded.
             if (details.Status == VariantStatus.Found && isValid(details.Product!, details.Variant!))
             {
-                cards.Add(ToCard(firstPosition + cards.Count, details.Product!, details.Variant!, difference(details.Variant!)));
+                var card = ToCard(firstPosition + cards.Count, details.Product!, details.Variant!, difference(details.Variant!));
+                cards.Add(annotate is null ? card : annotate(details.Product!, card));
             }
         }
         return cards;
+    }
+
+    /// <summary>
+    /// A recommendation counts as matching a soft preference only when the model's quote (1) appears in THIS
+    /// product's own description or tags and (2) covers every content term of an approved preference.
+    /// A real but unrelated quote ("עור" for "נוחות") or a quote from another product is not evidence.
+    /// Unverified products may still be shown because they pass every hard filter, but are labelled as such.
+    /// </summary>
+    private static Func<ProductCatalogDto, ProductCard, ProductCard> GradeEvidence(IReadOnlyList<RecommendationEvidence> evidence, IReadOnlyList<string> preferences) =>
+        (product, card) =>
+        {
+            var quote = evidence
+                .Where(item => item.VariantId == card.VariantId && !string.IsNullOrWhiteSpace(item.Quote) && item.Quote.Length <= MaxEvidenceChars)
+                .Select(item => item.Quote.Trim())
+                .FirstOrDefault(candidate =>
+                    (LexicalMatcher.IsAffirmedIn(product.Description, candidate) || product.Tags.Any(tag => LexicalMatcher.IsAffirmedIn(tag, candidate)))
+                    && preferences.Any(preference => LexicalMatcher.CoversPreference(candidate, preference)));
+            return quote is null
+                ? card with { PreferenceMatch = PreferenceMatches.Unverified }
+                : card with { PreferenceMatch = PreferenceMatches.Matched, MatchReason = quote };
+        };
+
+    private static string RecommendationMessage(IReadOnlyList<ProductCard> cards, IReadOnlyDictionary<string, string> preferences)
+    {
+        if (preferences.Count == 0)
+        {
+            return cards.Count == 1 ? "מצאתי מוצר אחד שעומד בכל המסננים:" : $"מצאתי {cards.Count} מוצרים שעומדים בכל המסננים:";
+        }
+
+        // Hard filters are guaranteed; the soft preference is claimed only where catalog text supports it.
+        var label = string.Join(", ", preferences.Values);
+        var matched = cards.Count(card => card.PreferenceMatch == PreferenceMatches.Matched);
+        if (matched == cards.Count)
+        {
+            return matched == 1
+                ? $"מצאתי מוצר אחד שעומד במסננים ומתואר כמתאים להעדפה \"{label}\":"
+                : $"מצאתי {matched} מוצרים שעומדים במסננים ומתוארים כמתאימים להעדפה \"{label}\":";
+        }
+        if (matched == 0)
+        {
+            return $"לא מצאתי מוצר שהתיאור שלו תומך בהעדפה \"{label}\". כחלופות, אלה מוצרים שעומדים במסננים אך ללא ראיה להעדפה:";
+        }
+        return matched == 1
+            ? $"מצאתי מוצר אחד שמתואר כמתאים להעדפה \"{label}\". מתחתיו חלופות שעומדות במסננים, אך ללא ראיה להעדפה:"
+            : $"מצאתי {matched} מוצרים שמתוארים כמתאימים להעדפה \"{label}\". מתחתם חלופות שעומדות במסננים, אך ללא ראיה להעדפה:";
     }
 
     private static bool DiffersAsRelaxed(ProductVariantDto variant, SearchFilters original, string relaxation) =>

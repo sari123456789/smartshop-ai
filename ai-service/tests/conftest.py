@@ -65,13 +65,14 @@ def call(name: str, args: dict[str, Any]) -> types.Part:
 
 
 def final(response_type: str, exact: list[int] | None = None, alternative: list[int] | None = None,
-          referenced: list[int] | None = None) -> types.Part:
+          referenced: list[int] | None = None, evidence: list[str] | None = None) -> types.Part:
     return call(FINAL_ANSWER_TOOL, {
         "response_type": response_type,
         "message": "תשובת בדיקה",
         "exact_variant_ids": exact or [],
         "alternative_variant_ids": alternative or [],
         "referenced_variant_ids": referenced or [],
+        "evidence_quotes": evidence or [],
     })
 
 

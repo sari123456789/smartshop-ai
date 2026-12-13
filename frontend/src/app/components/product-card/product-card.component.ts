@@ -33,6 +33,11 @@ const AVAILABILITY_LABELS: Record<Availability, string> = {
         <div><dt>מחיר</dt><dd class="price">₪{{ product().price | number: '1.0-2' }}</dd></div>
       </dl>
       <p class="availability" [class]="'availability ' + product().availability">{{ availabilityLabel() }}</p>
+      @if (product().preferenceMatch === 'matched') {
+        <p class="match matched"><strong>מתאים להעדפה:</strong> „{{ product().matchReason }}”</p>
+      } @else if (product().preferenceMatch === 'unverified') {
+        <p class="match unverified">עומד במסננים, אך אין בתיאור ראיה להעדפה</p>
+      }
       @if (product().difference) {
         <p class="difference"><strong>הבדל מהבקשה:</strong> {{ product().difference }}</p>
       }
@@ -62,6 +67,9 @@ const AVAILABILITY_LABELS: Record<Availability, string> = {
     .availability { margin: 0; font-size: .85rem; font-weight: 600; }
     .in_stock { color: var(--ok); } .low_stock { color: var(--warn); } .out_of_stock { color: var(--danger); }
     .difference { margin: 0; font-size: .85rem; color: var(--alt); }
+    .match { margin: 0; font-size: .85rem; border-radius: 8px; padding: .3rem .5rem; }
+    .match.matched { background: var(--accent-soft); color: var(--accent); }
+    .match.unverified { color: var(--muted); border: 1px dashed var(--border); }
     .actions { display: flex; gap: .5rem; margin-top: auto; }
   `,
 })

@@ -14,16 +14,19 @@ namespace SmartShop.Api.Agent;
 public sealed class AgentToolService(SmartShopDbContext db, ICatalogService catalog, AgentRunStore runs, SemanticRanker ranker)
 {
     public const int MaxResults = 10;
+    // Distinct products per search page; the candidate pool (below) is separate.
+    public const int MaxProducts = 10;
+    public const int DefaultProducts = 5;
     private const int AlternativeCandidateLimit = 100;
     // Upper bound of hard-filtered candidates ranked in memory (the whole 40-product catalog fits).
     public const int SemanticCandidateLimit = 100;
     private const decimal MaxPriceRelaxation = 1.10m;
 
-    public Task<AgentSearchResult> SearchAsync(Guid runId, IReadOnlyList<FilterChange>? changes, int limit, CancellationToken cancellationToken)
+    public Task<AgentSearchResult> SearchAsync(Guid runId, IReadOnlyList<FilterChange>? changes, int limit, CancellationToken cancellationToken, bool excludeShown = false)
     {
-        if (limit is < 1 or > MaxResults)
+        if (limit is < 1 or > MaxProducts)
         {
-            throw new ValidationException($"limit must be between 1 and {MaxResults}.");
+            throw new ValidationException($"limit must be between 1 and {MaxProducts}.");
         }
 
         return runs.UpdateAsync(runId, async (run, state, receipts) =>
@@ -44,20 +47,20 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
             }
             if (state.Filters.IsEmpty)
             {
-                return new AgentSearchResult("needs_clarification", state.FilterVersion, state.Filters, state.Preferences, [], null, []);
+                return new AgentSearchResult("needs_clarification", state.FilterVersion, state.Filters, state.Preferences, [], null, [],
+                    DroppedFilters: patch.DroppedFields);
             }
 
+            // 1-2: every hard filter in PostgreSQL first; 3-4: rank only those candidates; 5: one page of distinct products.
+            var candidates = await catalog.SearchAsync(state.Filters.ToSearchRequest(SemanticCandidateLimit), cancellationToken);
             RankingResult ranking;
             if (state.Preferences.Count == 0)
             {
-                // No soft preferences: unchanged deterministic catalog search.
-                var products = await catalog.SearchAsync(state.Filters.ToSearchRequest(limit), cancellationToken);
-                ranking = new RankingResult(RankingStatus.None, products.Select(product => new RankedProduct(product, null)).ToArray(), []);
+                // No soft preferences: deterministic catalog order.
+                ranking = new RankingResult(RankingStatus.None, candidates.Select(product => new RankedProduct(product, null)).ToArray(), []);
             }
             else
             {
-                // 1-2: every hard filter in PostgreSQL first; 3-4: rank only those candidates; 5: Top K below.
-                var candidates = await catalog.SearchAsync(state.Filters.ToSearchRequest(SemanticCandidateLimit), cancellationToken);
                 try
                 {
                     ranking = await ranker.RankAsync(candidates, state.Preferences, cancellationToken);
@@ -66,14 +69,15 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
                 {
                     // Reported explicitly; never replaced by an unranked or mock result.
                     return new AgentSearchResult("embedding_unavailable", state.FilterVersion, state.Filters, state.Preferences, [], null, [],
-                        "embedding_unavailable", candidates.Count, []);
+                        "embedding_unavailable", candidates.Count, [], DroppedFilters: patch.DroppedFields);
                 }
             }
 
-            var items = ranking.Products
-                .SelectMany(ranked => ranked.Product.Variants.Select(variant => ToItem(ranked.Product, variant, ranked.Score)))
-                .Take(limit)
-                .ToArray();
+            // "Show more": the products already shown in this conversation are known to C#, not to the model.
+            var shown = excludeShown ? state.PreviousResults.Select(item => item.ProductId).ToHashSet() : [];
+            var remaining = ranking.Products.Where(ranked => !shown.Contains(ranked.Product.Id)).ToArray();
+            var page = remaining.Take(limit).Select(ToProductItem).ToArray();
+            var variantIds = page.SelectMany(item => item.Variants.Select(variant => variant.VariantId)).ToArray();
             var receipt = new ToolReceipt
             {
                 ReceiptId = $"{ReceiptTool.Search}-{receipts.Count + 1}",
@@ -83,14 +87,21 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
                 Filters = state.Filters,
                 Preferences = new Dictionary<string, string>(state.Preferences),
                 Ranking = ranking.Status,
-                VariantIds = items.Select(item => item.VariantId).ToArray(),
-                ProductIds = items.Select(item => item.ProductId).Distinct().ToArray()
+                VariantIds = variantIds,
+                ProductIds = page.Select(item => item.ProductId).ToArray()
             };
             receipts.Add(receipt);
-            return new AgentSearchResult("ok", state.FilterVersion, state.Filters, state.Preferences, [], receipt.ReceiptId, items,
-                ranking.Status, ranking.Products.Count, ranking.MissingEmbeddingProductIds);
+            return new AgentSearchResult("ok", state.FilterVersion, state.Filters, state.Preferences, [], receipt.ReceiptId, page,
+                ranking.Status, ranking.Products.Count, ranking.MissingEmbeddingProductIds,
+                shown.Count, page.Length < remaining.Length, patch.DroppedFields);
         }, cancellationToken);
     }
+
+    private static AgentProductItem ToProductItem(RankedProduct ranked) => new(
+        ranked.Product.Id, ranked.Product.Name, ranked.Product.CategorySlug, ranked.Product.TargetAudience,
+        ranked.Product.Description, ranked.Product.Tags, ranked.Score, ranked.SemanticScore, ranked.LexicalScore,
+        ranked.Product.Variants.Select(variant => new AgentVariantOption(
+            variant.Id, variant.ColorSlug, variant.ColorNameHe, variant.Size, variant.SizeType, variant.Price, variant.StockQuantity)).ToArray());
 
     public Task<AgentAlternativesResult> FindAlternativesAsync(Guid runId, string relaxationType, CancellationToken cancellationToken)
     {

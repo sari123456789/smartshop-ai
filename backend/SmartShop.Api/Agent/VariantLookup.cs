@@ -68,7 +68,7 @@ public static class VariantLookup
 
     public static bool Matches(ProductCatalogDto product, ProductVariantDto variant, SearchFilters filters) =>
         (filters.Category is null || product.CategorySlug == filters.Category)
-        && (filters.TargetAudience is null || product.TargetAudience == filters.TargetAudience)
+        && (filters.TargetAudience is null || CatalogVocabulary.AudienceIncludes(filters.TargetAudience, product.TargetAudience))
         && (filters.Color is null || variant.ColorSlug == filters.Color)
         && (filters.Size is null || variant.Size == filters.Size)
         && (filters.SizeType is null || variant.SizeType == filters.SizeType)

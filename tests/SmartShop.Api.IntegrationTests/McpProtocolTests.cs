@@ -72,7 +72,7 @@ public sealed class McpProtocolTests(CatalogDatabaseFixture fixture) : IClassFix
         var detailSchema = Assert.Single(tools, tool => tool.Name == "get_product_details").ProtocolTool.InputSchema;
         var alternativeProperties = Properties(tools, "find_alternatives");
 
-        Assert.Equal(["changes", "limit"], searchProperties.Order());
+        Assert.Equal(["changes", "excludeShown", "limit"], searchProperties.Order());
         Assert.Contains("position", detailSchema.GetProperty("required").EnumerateArray().Select(value => value.GetString()));
         Assert.DoesNotContain("variantId", detailSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name));
         // The model can neither pass replacement filters nor choose a run.
@@ -106,15 +106,20 @@ public sealed class McpProtocolTests(CatalogDatabaseFixture fixture) : IClassFix
 
         Assert.Equal("ok", search.GetProperty("status").GetString());
         Assert.NotEmpty(results);
-        foreach (var variant in results)
+        foreach (var product in results)
         {
-            Assert.Equal("shoes", variant.GetProperty("categorySlug").GetString());
-            Assert.Equal("women", variant.GetProperty("targetAudience").GetString());
-            Assert.Equal("white", variant.GetProperty("colorSlug").GetString());
-            Assert.Equal("38", variant.GetProperty("size").GetString());
-            Assert.Equal("footwear", variant.GetProperty("sizeType").GetString());
-            Assert.InRange(variant.GetProperty("price").GetDecimal(), 200m, 300m);
-            Assert.True(variant.GetProperty("stockQuantity").GetInt32() > 0);
+            Assert.Equal("shoes", product.GetProperty("categorySlug").GetString());
+            Assert.Contains(product.GetProperty("targetAudience").GetString(), new[] { "women", "unisex" });
+            var variants = product.GetProperty("variants").EnumerateArray().ToArray();
+            Assert.NotEmpty(variants);
+            foreach (var variant in variants)
+            {
+                Assert.Equal("white", variant.GetProperty("colorSlug").GetString());
+                Assert.Equal("38", variant.GetProperty("size").GetString());
+                Assert.Equal("footwear", variant.GetProperty("sizeType").GetString());
+                Assert.InRange(variant.GetProperty("price").GetDecimal(), 200m, 300m);
+                Assert.True(variant.GetProperty("stockQuantity").GetInt32() > 0);
+            }
         }
     }
 
@@ -136,7 +141,8 @@ public sealed class McpProtocolTests(CatalogDatabaseFixture fixture) : IClassFix
         Assert.Equal(300m, search.GetProperty("appliedFilters").GetProperty("maxPrice").GetDecimal());
         Assert.Equal(WhiteShoes38 with { Color = "black" }, state.Filters);
         Assert.Equal(1, receipt.FilterVersion);
-        Assert.Equal(search.GetProperty("results").EnumerateArray().Select(item => item.GetProperty("variantId").GetInt32()), receipt.VariantIds);
+        Assert.Equal(search.GetProperty("results").EnumerateArray()
+            .SelectMany(item => item.GetProperty("variants").EnumerateArray()).Select(variant => variant.GetProperty("variantId").GetInt32()), receipt.VariantIds);
     }
 
     [Fact]

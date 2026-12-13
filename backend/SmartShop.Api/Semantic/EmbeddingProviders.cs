@@ -31,6 +31,10 @@ public sealed class EmbeddingOptions
     public string Location { get; set; } = "us-central1";
     public string? VertexEndpoint { get; set; }
     public int TimeoutSeconds { get; set; } = 20;
+    // Share of the normalized cosine score in the hybrid ranking; the rest is lexical term coverage.
+    // Calibrated on eval/search-quality.json (see eval/README.md): every weight from 0.1 to 0.7 reached the
+    // best measured P@3/R@3; 0.4 is the middle of that plateau. 1.0 = cosine only (the previous behaviour).
+    public double HybridSemanticWeight { get; set; } = 0.4;
 }
 
 public sealed class DisabledEmbeddingProvider : IEmbeddingProvider

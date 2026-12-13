@@ -98,6 +98,13 @@ class ToolExecution(CamelModel):
     duration_ms: int
 
 
+class RecommendationEvidence(CamelModel):
+    """Model-proposed quote from the recommended product's own catalog text; C# verifies it."""
+
+    variant_id: int
+    quote: str = Field(max_length=200)
+
+
 class ChatResponse(CamelModel):
     """Provisional decision. C# re-validates every ID and renders the user-facing facts."""
 
@@ -108,6 +115,7 @@ class ChatResponse(CamelModel):
     recommended_variant_ids: list[int] = Field(default_factory=list)
     alternative_variant_ids: list[int] = Field(default_factory=list)
     referenced_variant_ids: list[int] = Field(default_factory=list)
+    recommendation_evidence: list[RecommendationEvidence] = Field(default_factory=list)
     error_code: ErrorCode | None = None
     tool_executions: list[ToolExecution] = Field(default_factory=list)
     model_calls: int = 0

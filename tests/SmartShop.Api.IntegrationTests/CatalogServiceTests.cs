@@ -201,15 +201,19 @@ public sealed class CatalogServiceTests(CatalogDatabaseFixture fixture) : IClass
     }
 
     [Fact]
-    public async Task TargetAudienceFiltersProducts()
+    public async Task TargetAudienceFiltersProductsAndIncludesUnisex()
     {
         await using var db = new SmartShopDbContext(_options);
         var service = new CatalogService(db);
 
-        var result = await service.SearchAsync(new CatalogSearchRequest { TargetAudience = "women" }, CancellationToken.None);
+        var women = await service.SearchAsync(new CatalogSearchRequest { TargetAudience = "women" }, CancellationToken.None);
+        var unisex = await service.SearchAsync(new CatalogSearchRequest { TargetAudience = "unisex" }, CancellationToken.None);
 
-        Assert.NotEmpty(result);
-        Assert.All(result, product => Assert.Equal("women", product.TargetAudience));
+        Assert.All(women, product => Assert.Contains(product.TargetAudience, new[] { "women", "unisex" }));
+        Assert.Contains(women, product => product.TargetAudience == "women");
+        Assert.Contains(women, product => product.TargetAudience == "unisex");
+        // An explicit "unisex" request does not widen to gendered products.
+        Assert.All(unisex, product => Assert.Equal("unisex", product.TargetAudience));
     }
 
     [Fact]

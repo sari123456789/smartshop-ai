@@ -44,6 +44,31 @@ public sealed record AgentVariantItem(
     // Cosine similarity to the approved preferences; a ranking signal only, not an attribute claim.
     double? SemanticScore);
 
+// search_products returns distinct products so that a product with many variants cannot crowd out others.
+// Every listed variant passed all hard filters; each variant ID maps to exactly one receipt entry.
+public sealed record AgentVariantOption(
+    int VariantId,
+    string ColorSlug,
+    string ColorNameHe,
+    string Size,
+    string SizeType,
+    decimal Price,
+    int StockQuantity);
+
+public sealed record AgentProductItem(
+    int ProductId,
+    string Name,
+    string CategorySlug,
+    string TargetAudience,
+    // Retrieved catalog text: the only allowed source of evidence for a soft preference.
+    string Description,
+    IReadOnlyList<string> Tags,
+    // Ranking signals only, never attribute claims. RelevanceScore orders the list.
+    double? RelevanceScore,
+    double? SemanticScore,
+    double? LexicalScore,
+    IReadOnlyList<AgentVariantOption> Variants);
+
 public sealed record AgentSearchResult(
     string Status,
     int FilterVersion,
@@ -51,10 +76,15 @@ public sealed record AgentSearchResult(
     IReadOnlyDictionary<string, string> Preferences,
     IReadOnlyList<string> Errors,
     string? ReceiptId,
-    IReadOnlyList<AgentVariantItem> Results,
+    IReadOnlyList<AgentProductItem> Results,
     string Ranking = "none",
     int CandidateCount = 0,
-    IReadOnlyList<int>? MissingEmbeddingProductIds = null);
+    IReadOnlyList<int>? MissingEmbeddingProductIds = null,
+    // Products excluded because they were already shown ("show more").
+    int ExcludedShown = 0,
+    bool HasMore = false,
+    // Filters and preferences removed by this call because they no longer apply (e.g. after a category change).
+    IReadOnlyList<string>? DroppedFilters = null);
 
 public sealed record AgentAlternativeItem(AgentVariantItem Variant, AlternativeDifference Difference);
 

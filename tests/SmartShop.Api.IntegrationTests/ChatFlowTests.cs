@@ -41,7 +41,7 @@ public sealed class ChatFlowTests(CatalogDatabaseFixture fixture) : IClassFixtur
         app.Script = async (request, tools) =>
         {
             var search = await tools.SearchAsync(request.RunId, InitialChanges, 10, default);
-            return Decision(ResponseTypes.Recommendations, recommended: search.Results.Select(item => item.VariantId).Take(3));
+            return Decision(ResponseTypes.Recommendations, recommended: search.Results.Select(item => item.Variants[0].VariantId).Take(3));
         };
         var (status, first) = await app.ChatAsync(session, InitialMessage);
 
@@ -88,7 +88,7 @@ public sealed class ChatFlowTests(CatalogDatabaseFixture fixture) : IClassFixtur
         app.Script = async (request, tools) =>
         {
             var search = await tools.SearchAsync(request.RunId, InitialChanges, 10, default);
-            return Decision(ResponseTypes.Recommendations, recommended: search.Results.Select(item => item.VariantId).Take(2));
+            return Decision(ResponseTypes.Recommendations, recommended: search.Results.Select(item => item.Variants[0].VariantId).Take(2));
         };
         var (_, first) = await app.ChatAsync(session, InitialMessage);
         var second = first.GetProperty("products")[1];
@@ -156,7 +156,7 @@ public sealed class ChatFlowTests(CatalogDatabaseFixture fixture) : IClassFixtur
             var white = await tools.SearchAsync(request.RunId, InitialChanges, 10, default);
             Assert.NotEmpty(white.Results);
             await tools.SearchAsync(request.RunId, [Set("color", "black", "שחורות")], 10, default);
-            return Decision(ResponseTypes.Recommendations, recommended: white.Results.Select(item => item.VariantId));
+            return Decision(ResponseTypes.Recommendations, recommended: white.Results.SelectMany(item => item.Variants).Select(variant => variant.VariantId));
         };
 
         var (status, _) = await app.ChatAsync(session, InitialMessage + " או שחורות");
@@ -211,7 +211,7 @@ public sealed class ChatFlowTests(CatalogDatabaseFixture fixture) : IClassFixtur
         app.Script = async (request, tools) =>
         {
             var search = await tools.SearchAsync(request.RunId, InitialChanges, 10, default);
-            var ids = search.Results.Select(item => item.VariantId).Take(3).ToArray();
+            var ids = search.Results.Select(item => item.Variants[0].VariantId).Take(3).ToArray();
             Assert.True(ids.Length >= 2);
             await using var db = new SmartShopDbContext(fixture.Options);
             var first = await db.ProductVariants.SingleAsync(variant => variant.Id == ids[0]);

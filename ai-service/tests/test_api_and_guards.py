@@ -75,7 +75,7 @@ def test_mock_proposes_clear_and_reset() -> None:
 
 
 def _search(version: int, ids: list[int], status: str = "ok") -> dict:
-    return {"structuredContent": {"status": status, "filterVersion": version, "results": [{"variantId": i} for i in ids]}}
+    return {"structuredContent": {"status": status, "filterVersion": version, "results": [{"productId": i, "variants": [{"variantId": i}]} for i in ids]}}
 
 
 def test_ledger_rejects_invented_and_misclassified_ids() -> None:

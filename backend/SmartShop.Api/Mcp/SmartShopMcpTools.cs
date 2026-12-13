@@ -19,14 +19,15 @@ public sealed class SmartShopMcpTools
     public const string RunIdHeader = "X-SmartShop-Run-Id";
 
     [McpServerTool(Name = "search_products", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Applies validated filter changes to the current conversation's working filters, then searches active, in-stock variants matching ALL resulting filters. Fields you do not mention keep their current values. Returns a flat list of matching variants.")]
+    [Description("Applies validated filter changes to the current conversation's working filters, then returns distinct products (each with its variants that match ALL hard filters), ranked by the soft preferences. Fields you do not mention keep their current values, except that changing the category starts a new search: only fields you explicitly 'keep' with evidence carry over, and filters that do not exist for the new category are dropped and listed in droppedFilters.")]
     public static Task<AgentSearchResult> SearchProductsAsync(
         AgentToolService tools,
         IHttpContextAccessor http,
         CancellationToken cancellationToken,
         [Description("Filter changes derived from the CURRENT user message only. Omit or pass [] to search with the current filters unchanged.")] FilterChange[]? changes = null,
-        [Description("Maximum number of variants to return, 1-10. Defaults to 10.")] int limit = AgentToolService.MaxResults) =>
-        ExecuteAsync(() => tools.SearchAsync(GetRunId(http), changes, limit, cancellationToken));
+        [Description("Maximum number of distinct products to return, 1-10. Defaults to 5.")] int limit = AgentToolService.DefaultProducts,
+        [Description("true when the user asks to see more / other results: products already shown in this conversation are skipped.")] bool excludeShown = false) =>
+        ExecuteAsync(() => tools.SearchAsync(GetRunId(http), changes, limit, cancellationToken, excludeShown));
 
     [McpServerTool(Name = "get_product_details", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Returns current details of a product the user was shown in the previous answer, addressed by its 1-based position in that list.")]

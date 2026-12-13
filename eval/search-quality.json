@@ -1,0 +1,21 @@
+{
+  "description": "Labeled soft-preference queries over the seeded demo catalog. Relevant products were chosen by a human reading each product's description and tags (synonyms included, e.g. 'קלילות' for lightweight, 'ליום ארוך' for long walks). Hard filters only define the candidate set. Empty 'relevant' means the catalog has no product with this attribute: the correct behaviour is an honest 'no grounded match'.",
+  "queries": [
+    { "id": "shoes-comfort", "category": "shoes", "preference": "נוחות", "relevant": ["Classic Comfort", "Pebble Sandal", "Harbor Court"] },
+    { "id": "shoes-light", "category": "shoes", "preference": "קלות", "relevant": ["Northline Runner", "Luma Ballet"] },
+    { "id": "shoes-long-walks", "category": "shoes", "preference": "להליכה ממושכת", "relevant": ["Classic Comfort", "Pebble Sandal", "Atlas Trail"] },
+    { "id": "shoes-running", "category": "shoes", "preference": "לריצה", "relevant": ["Northline Runner"] },
+    { "id": "shoes-elegant", "category": "shoes", "preference": "אלגנטי", "relevant": ["Morrow Loafer", "Luma Ballet"] },
+    { "id": "shoes-hiking", "category": "shoes", "preference": "לטיולים בטבע", "relevant": ["Atlas Trail"] },
+    { "id": "shoes-transition", "category": "shoes", "preference": "לעונת המעבר", "relevant": ["Ridge Chelsea"] },
+    { "id": "shoes-comfort-200", "category": "shoes", "maxPrice": 200, "preference": "נוחות", "relevant": ["Pebble Sandal"] },
+    { "id": "shirts-work", "category": "shirts", "preference": "לעבודה", "relevant": ["Foundry Oxford"] },
+    { "id": "shirts-breathable-summer", "category": "shirts", "preference": "בד נושם לקיץ", "relevant": ["Solstice Tee", "Mica Linen Shirt"] },
+    { "id": "skirts-pockets", "category": "skirts", "preference": "עם כיסים", "relevant": ["Aster Midi Skirt", "Meadow Tier Skirt"] },
+    { "id": "skirts-evening", "category": "skirts", "preference": "לערב", "relevant": ["Mistral Long Skirt"] },
+    { "id": "coats-rain", "category": "coats", "preference": "לגשם", "relevant": ["Switchback Parka", "Willow Rain Shell"] },
+    { "id": "coats-warm-winter", "category": "coats", "preference": "חם לחורף", "relevant": ["Boreal Wool Coat", "Copper Puffer", "Cloudcrest Coat"] },
+    { "id": "shoes-waterproof-absent", "category": "shoes", "preference": "עמידות למים", "relevant": [] },
+    { "id": "bags-travel-absent", "category": "bags", "preference": "מתאים לנסיעות", "relevant": [] }
+  ]
+}

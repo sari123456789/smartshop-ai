@@ -29,6 +29,8 @@ class FinalAnswer:
     exact_variant_ids: list[int]
     alternative_variant_ids: list[int]
     referenced_variant_ids: list[int] = field(default_factory=list)
+    # Aligned with exact_variant_ids: a quote from that product's description or tags ("" when none).
+    evidence_quotes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -88,9 +90,11 @@ class RunLedger:
         if name == "search_products":
             if isinstance(payload.get("filterVersion"), int):
                 self.filter_version = payload["filterVersion"]
+            # Distinct products, each with the variants that passed every hard filter.
             results = payload.get("results") or []
             if payload.get("status") == "ok":
-                self.latest_search = _Receipt(self.filter_version, _ids(item.get("variantId") for item in results))
+                variant_ids = (variant.get("variantId") for item in results for variant in item.get("variants") or [])
+                self.latest_search = _Receipt(self.filter_version, _ids(variant_ids))
             return len(results)
         if name == "find_alternatives":
             alternatives = payload.get("alternatives") or []

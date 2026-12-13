@@ -23,6 +23,19 @@ describe('ProductCardComponent', () => {
     expect(element.querySelector('.actions')).toBeNull();
   });
 
+  it('distinguishes a verified preference match from a hard-filter-only result', () => {
+    const matched: HTMLElement = render({ product: product({ preferenceMatch: 'matched', matchReason: 'נוחות' }) }).nativeElement;
+    expect(matched.querySelector('.match.matched')?.textContent).toContain('נוחות');
+    expect(matched.querySelector('.match.unverified')).toBeNull();
+
+    const unverified: HTMLElement = render({ product: product({ preferenceMatch: 'unverified', matchReason: null }) }).nativeElement;
+    expect(unverified.querySelector('.match.unverified')?.textContent).toContain('אין בתיאור ראיה להעדפה');
+    expect(unverified.querySelector('.match.matched')).toBeNull();
+
+    const noPreference: HTMLElement = render({ product: product() }).nativeElement;
+    expect(noPreference.querySelector('.match')).toBeNull();
+  });
+
   it('labels alternatives and shows the server-provided difference', () => {
     const element: HTMLElement = render({ product: product({ difference: 'מחיר גבוה ב-₪19 מהתקציב' }), alternative: true }).nativeElement;
     expect(element.querySelector('.badge.alt')?.textContent).toContain('חלופה');

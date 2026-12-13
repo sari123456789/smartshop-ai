@@ -56,7 +56,17 @@ public sealed record ProductCard(
     decimal Price,
     string Availability,
     string? ImagePath,
-    string? Difference);
+    string? Difference,
+    // Only when soft preferences are active: "matched" (verified catalog evidence) or "unverified".
+    string? PreferenceMatch = null,
+    // The verified catalog text (description or tag) that supports the preference; never model-written.
+    string? MatchReason = null);
+
+public static class PreferenceMatches
+{
+    public const string Matched = "matched";
+    public const string Unverified = "unverified";
+}
 
 public sealed record ClarificationDto(string Question);
 
@@ -101,8 +111,12 @@ public sealed record AiChatResponse
     public List<int> RecommendedVariantIds { get; init; } = [];
     public List<int> AlternativeVariantIds { get; init; } = [];
     public List<int> ReferencedVariantIds { get; init; } = [];
+    // Model-proposed support for soft preferences: a quote from the recommended product's own catalog text.
+    public List<RecommendationEvidence> RecommendationEvidence { get; init; } = [];
     public string? ErrorCode { get; init; }
 }
+
+public sealed record RecommendationEvidence(int VariantId, string Quote);
 
 public static class ChatLimits
 {

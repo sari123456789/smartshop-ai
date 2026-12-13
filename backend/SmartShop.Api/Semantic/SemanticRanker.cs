@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartShop.Api.Data;
+using Microsoft.Extensions.Options;
 using SmartShop.Api.DTOs;
 
 namespace SmartShop.Api.Semantic;
@@ -13,17 +14,25 @@ public static class RankingStatus
     public const string NoCandidates = "no_candidates";
 }
 
-public sealed record RankedProduct(ProductCatalogDto Product, double? Score);
+// Score orders the candidates: the hybrid of SemanticScore (cosine) and LexicalScore (term coverage).
+public sealed record RankedProduct(ProductCatalogDto Product, double? Score, double? SemanticScore = null, double? LexicalScore = null);
 
 public sealed record RankingResult(string Status, IReadOnlyList<RankedProduct> Products, IReadOnlyList<int> MissingEmbeddingProductIds);
 
 /// <summary>
 /// Ranks products that ALREADY passed every hard filter. It can only reorder candidates, never add any.
-/// Scores are cosine similarities between vectors: a relative ordering signal, not a calibrated
-/// probability and not evidence that a product has a given attribute.
+/// Scores are relative ordering signals, not calibrated probabilities and not evidence that a product
+/// has a given attribute. Cosine similarity alone mostly reflects the topic ("shoes") rather than the
+/// attribute, so it is blended with lexical coverage of the preference terms (weight calibrated offline,
+/// see eval/README.md).
 /// </summary>
-public sealed class SemanticRanker(SmartShopDbContext db, IEmbeddingProvider provider)
+public sealed class SemanticRanker(SmartShopDbContext db, IEmbeddingProvider provider, IOptions<EmbeddingOptions>? options = null)
 {
+    private readonly double _semanticWeight = Math.Clamp((options?.Value ?? new EmbeddingOptions()).HybridSemanticWeight, 0d, 1d);
+
+    public static string ProductText(ProductCatalogDto product) =>
+        $"{product.Name} {product.CategoryNameHe} {product.Description} {string.Join(' ', product.Tags)}";
+
     public static string BuildQuery(IReadOnlyDictionary<string, string> preferences) =>
         string.Join(" ", preferences.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value));
 
@@ -55,14 +64,32 @@ public sealed class SemanticRanker(SmartShopDbContext db, IEmbeddingProvider pro
             throw new EmbeddingUnavailableException("The query embedding has unexpected dimensions.");
         }
 
-        var ranked = candidates
-            .Where(product => stored.ContainsKey(product.Id))
-            .Select(product => new RankedProduct(product, Math.Round(CosineSimilarity.Compute(query, stored[product.Id]), 4)))
+        var embedded = candidates.Where(product => stored.ContainsKey(product.Id)).ToArray();
+        var cosine = embedded.ToDictionary(product => product.Id, product => CosineSimilarity.Compute(query, stored[product.Id]));
+        var lexical = LexicalScores(embedded, preferences);
+        var (low, high) = (cosine.Values.Min(), cosine.Values.Max());
+
+        var ranked = embedded
+            .Select(product =>
+            {
+                // Min-max within this candidate set: only the relative order of cosine values is meaningful.
+                var semantic = high > low ? (cosine[product.Id] - low) / (high - low) : 0d;
+                var hybrid = _semanticWeight * semantic + (1 - _semanticWeight) * lexical[product.Id];
+                return new RankedProduct(product, Math.Round(hybrid, 4), Math.Round(cosine[product.Id], 4), Math.Round(lexical[product.Id], 4));
+            })
             .OrderByDescending(item => item.Score)
             .ThenBy(item => item.Product.Id) // stable tie-break
             .Concat(candidates.Where(product => !stored.ContainsKey(product.Id)).Select(product => new RankedProduct(product, null)))
             .ToArray();
 
         return new RankingResult(missing.Length == 0 ? RankingStatus.Semantic : RankingStatus.PartialMissingEmbeddings, ranked, missing);
+    }
+
+    private static Dictionary<int, double> LexicalScores(IReadOnlyList<ProductCatalogDto> products, IReadOnlyDictionary<string, string> preferences)
+    {
+        var terms = LexicalMatcher.ContentTerms(string.Join(' ', preferences.Values));
+        var documents = products.ToDictionary(product => product.Id, product => LexicalMatcher.AffirmedWords(ProductText(product)));
+        var idf = LexicalMatcher.InverseDocumentFrequency(terms, documents.Values.ToArray());
+        return documents.ToDictionary(pair => pair.Key, pair => LexicalMatcher.Score(terms, pair.Value, idf));
     }
 }

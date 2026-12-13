@@ -69,6 +69,50 @@ There is no silent fallback: if Gemini or MCP fails, the user gets a clear error
 | `Messages` | Conversation history |
 | `AgentRuns` | Per-turn authorization, working state, tool receipts, `Revision` |
 
+## Search quality and grounded recommendations
+
+**Hard filters vs soft preferences.**
+- Hard filters (category, color, size, price, audience, stock) are applied in PostgreSQL and are guaranteed.
+- Soft preferences ("נוחות", "אלגנטי") only rank the products that already passed every hard filter.
+
+**Product-level retrieval.** `search_products` returns distinct products, 5 by default from up to 100 candidates.
+Each product comes with all of its variants that pass the filters, plus its description and tags. A product with
+many variants therefore cannot crowd out other products.
+
+**Hybrid ranking.** The score is `0.4 × normalized cosine + 0.6 × lexical coverage` of the preference terms:
+- Lexical coverage uses light Hebrew prefix/suffix matching, with IDF over the candidate set.
+- Words under negation ("לא נוחות") do not count.
+- The weight was calibrated on a labelled set, not chosen by hand.
+
+| Ranking (16 queries, real Vertex embeddings) | P@3 | R@3 |
+|---|---|---|
+| Cosine only (previous) | 0.524 | 0.917 |
+| Hybrid, any weight 0.1–0.7 | **0.595** (the maximum achievable on this set) | **1.000** |
+| Lexical only | 0.548 | 0.940 |
+
+Details and a reproduction script are in [eval/README.md](eval/README.md). No absolute cosine threshold is used:
+a query for an attribute the catalog does not have scored in the same range as real matches.
+
+**Grounded recommendations.** For every product it recommends, the agent must quote text from that product's own
+catalog data. C# accepts a product as matching the preference only if the quote meets all three conditions:
+1. It appears, not under negation, in **that** product's description or tags.
+2. It covers **every** content term of the preference.
+3. It is not itself negated. "לא מתאים להליכה ממושכת" is rejected.
+
+Products that pass every hard filter but have no such evidence are shown as **alternatives**, labelled "meets the
+filters, no evidence for the preference". If no product has evidence, the reply says so explicitly. The message
+never claims "matches all requirements".
+
+**Conversation context.** Within one category, a message refines the search: unchanged fields stay. Changing the
+category starts a new search:
+- Only fields the user explicitly keeps ("באותו צבע") carry over, and the keep needs evidence from the message.
+- A size or audience that no active product of the new category uses is dropped and reported to the agent
+  (`droppedFilters`).
+- "Show more" skips the products already shown.
+- A reset still requires an explicit request.
+
+All conversation state is owned by C#. No extra LLM call is needed for any of this.
+
 Embeddings are stored as `real[]` and compared by cosine similarity in memory over the already-filtered
 candidates. The catalog is small, so pgvector was deliberately not added. Re-indexing is incremental:
 a product is embedded again only when its content hash, model or dimensions change.
@@ -128,9 +172,9 @@ answers are clearly labelled as mock. To use real Gemini locally, set `AI_MODE=v
 
 | Suite | Command | Result (latest local run) |
 |---|---|---|
-| .NET integration (Testcontainers PostgreSQL) | `dotnet test tests/SmartShop.Api.IntegrationTests` | 103 passed |
-| Python (unit + integration against the local API) | `cd ai-service; .\.venv\Scripts\python -m pytest -q` | 65 passed |
-| Angular (Vitest) | `cd frontend; npx ng test --watch=false` | 44 passed |
+| .NET integration (Testcontainers PostgreSQL) | `dotnet test tests/SmartShop.Api.IntegrationTests` | 153 passed |
+| Python (unit + integration against the local API) | `cd ai-service; .\.venv\Scripts\python -m pytest -q` | 70 passed |
+| Angular (Vitest) | `cd frontend; npx ng test --watch=false` | 45 passed |
 
 ## Deploy to Google Cloud
 
@@ -138,13 +182,21 @@ Project `gcp-infra-lab-2026`, region `me-west1`, Artifact Registry repository `s
 
 ```bash
 REG=me-west1-docker.pkg.dev/gcp-infra-lab-2026/smartshop
-docker build -f backend/Dockerfile -t $REG/smartshop-api:v2 .
-docker build -t $REG/smartshop-ai:v2 ai-service
-docker push $REG/smartshop-api:v2 && docker push $REG/smartshop-ai:v2
+docker build -f backend/Dockerfile -t $REG/smartshop-api:v3 .
+docker build -t $REG/smartshop-ai:v3 ai-service
+docker push $REG/smartshop-api:v3 && docker push $REG/smartshop-ai:v3
 
-# Schema changes only (Cloud Run Job running the same image with --migrate), then the services:
-gcloud run deploy smartshop-ai  --image $REG/smartshop-ai:v2  --region me-west1 --project gcp-infra-lab-2026
-gcloud run deploy smartshop-api --image $REG/smartshop-api:v2 --region me-west1 --project gcp-infra-lab-2026
+# The MCP / C#-Python contract changed in v3, so both services switch together:
+# 1) create both revisions without traffic, 2) once both are Ready, move traffic on both.
+for s in smartshop-ai smartshop-api; do
+  gcloud run deploy $s --image $REG/$s:v3 --no-traffic --tag v3 --region me-west1 --project gcp-infra-lab-2026
+done
+gcloud run services update-traffic smartshop-ai  --to-latest --region me-west1 --project gcp-infra-lab-2026
+gcloud run services update-traffic smartshop-api --to-latest --region me-west1 --project gcp-infra-lab-2026
+
+# Coordinated rollback to the previous pair of revisions:
+gcloud run services update-traffic smartshop-ai  --to-revisions <previous-ai-revision>=100  --region me-west1 --project gcp-infra-lab-2026
+gcloud run services update-traffic smartshop-api --to-revisions <previous-api-revision>=100 --region me-west1 --project gcp-infra-lab-2026
 ```
 
 Environment variables (names only; values live in Cloud Run and Secret Manager):
@@ -182,6 +234,15 @@ More detail: [docs/phase7a-production-readiness.md](docs/phase7a-production-read
   responses, and live `/mcp` rejection of unauthenticated calls. These are covered by automated tests locally.
 - Rate limits are counted in memory per instance. With N instances, one client can get up to N × the limit.
 - Expired sessions and messages are not purged yet.
+- Synonyms are not accepted as evidence. A product described as "ליום ארוך" is ranked high for "הליכה ממושכת" but
+  is shown as an alternative without evidence. This is a deliberately conservative rule.
+- Negation handling is a fixed window (3 words after לא/אין/בלי/ללא/אינו...). Long-distance or implicit negation
+  is not detected.
+- "Show more" skips only the products from the previous answer. A third request may repeat products from the first.
+- The evaluation set is small (16 queries, a 40-product catalog, one annotator). It shows a direction, not a
+  statistical guarantee.
+- The v3 behaviour with Gemini (quote selection, intent handling) is covered locally only with the deterministic
+  mock model. It still needs manual checks on the live site.
 
 **Future improvements:**
 - A scheduled cleanup job.

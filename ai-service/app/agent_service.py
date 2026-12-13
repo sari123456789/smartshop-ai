@@ -25,7 +25,7 @@ from .config import ALLOWED_MCP_TOOLS, Settings
 from .security import GoogleIdentityTokenProvider, IdentityTokenProvider
 from .instructions import SHOPPING_ASSISTANT_INSTRUCTIONS
 from .mock_model import CONTEXT_HEADER, DeterministicShoppingLlm
-from .schemas import ChatRequest, ChatResponse, ErrorCode
+from .schemas import ChatRequest, ChatResponse, ErrorCode, RecommendationEvidence
 from .trust import FinalAnswer, RunLedger, ToolCallLimitExceeded, current_ledger
 
 logger = logging.getLogger("smartshop.agent")
@@ -64,6 +64,7 @@ def submit_final_answer(
     exact_variant_ids: list[int],
     alternative_variant_ids: list[int],
     referenced_variant_ids: list[int],
+    evidence_quotes: list[str],
     tool_context: ToolContext,
 ) -> dict[str, Any]:
     """Submit the final answer to the user. Call exactly once, as the last step.
@@ -75,11 +76,15 @@ def submit_final_answer(
       exact_variant_ids: Variant IDs from the latest search_products result.
       alternative_variant_ids: Variant IDs from find_alternatives.
       referenced_variant_ids: One variant ID from get_product_details or check_availability.
+      evidence_quotes: Same length and order as exact_variant_ids. When soft preferences are active, for each
+        recommended variant an exact quote from THAT product's description or tags showing it fits the
+        preference; "" when there is none. Pass [] when there are no soft preferences.
     """
     ledger = current_ledger.get()
     if ledger.final_answer is None:
         ledger.final_answer = FinalAnswer(
-            response_type, message, list(exact_variant_ids), list(alternative_variant_ids), list(referenced_variant_ids)
+            response_type, message, list(exact_variant_ids), list(alternative_variant_ids), list(referenced_variant_ids),
+            [str(quote) for quote in evidence_quotes or []],
         )
     # End the run here; the service, not the model, turns this into the HTTP response.
     tool_context.actions.skip_summarization = True
@@ -242,6 +247,7 @@ class AgentService:
             recommended_variant_ids=_dedupe(answer.exact_variant_ids),
             alternative_variant_ids=_dedupe(answer.alternative_variant_ids),
             referenced_variant_ids=_dedupe(answer.referenced_variant_ids),
+            recommendation_evidence=_evidence(answer),
             tool_executions=ledger.executions,
             model_calls=ledger.model_calls,
         )
@@ -270,6 +276,13 @@ def _user_content(request: ChatRequest) -> types.Content:
 
 def _dedupe(ids: list[int]) -> list[int]:
     return list(dict.fromkeys(ids))
+
+
+def _evidence(answer: FinalAnswer) -> list[RecommendationEvidence]:
+    """Pairs each recommended variant with its quote by position; C# decides whether it is real evidence."""
+    pairs = zip(answer.exact_variant_ids, answer.evidence_quotes)
+    return [RecommendationEvidence(variant_id=variant_id, quote=quote.strip()[:200])
+            for variant_id, quote in pairs if isinstance(quote, str) and quote.strip()]
 
 
 def _walk(error: BaseException) -> Iterator[BaseException]:

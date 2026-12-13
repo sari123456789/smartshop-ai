@@ -54,6 +54,10 @@ export interface ProductCard {
   availability: Availability;
   imagePath: string | null;
   difference: string | null;
+  /** Only with soft preferences: "matched" = verified catalog evidence, "unverified" = passes filters only. */
+  preferenceMatch?: 'matched' | 'unverified' | null;
+  /** Verified catalog text supporting the preference (never model-written). */
+  matchReason?: string | null;
 }
 
 export interface ChatRequest {

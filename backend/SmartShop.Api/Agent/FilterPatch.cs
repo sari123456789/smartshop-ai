@@ -30,10 +30,14 @@ public sealed record FilterChange
 }
 
 /// <summary>Allowed catalog values, loaded from the database.</summary>
+/// <param name="CategorySizes">Size combinations that active products of each category actually use.</param>
+/// <param name="CategoryAudiences">Target audiences that active products of each category actually use.</param>
 public sealed record CatalogVocabulary(
     IReadOnlySet<string> Categories,
     IReadOnlySet<string> Colors,
-    IReadOnlySet<(string Value, string SizeType, string SizeSystem)> Sizes)
+    IReadOnlySet<(string Value, string SizeType, string SizeSystem)> Sizes,
+    IReadOnlyDictionary<string, IReadOnlySet<(string Value, string SizeType, string SizeSystem)>>? CategorySizes = null,
+    IReadOnlyDictionary<string, IReadOnlySet<string>>? CategoryAudiences = null)
 {
     public static readonly IReadOnlySet<string> TargetAudiences = new HashSet<string>(["women", "men", "unisex"]);
 
@@ -44,20 +48,44 @@ public sealed record CatalogVocabulary(
         var sizes = await db.Sizes.AsNoTracking()
             .Select(size => new { size.Value, size.SizeType, size.SizeSystem })
             .ToListAsync(cancellationToken);
+        var categorySizes = await db.ProductVariants.AsNoTracking()
+            .Where(variant => variant.IsActive && variant.Product.IsActive)
+            .Select(variant => new { variant.Product.Category.Slug, variant.Size.Value, variant.Size.SizeType, variant.Size.SizeSystem })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var categoryAudiences = await db.Products.AsNoTracking()
+            .Where(product => product.IsActive)
+            .Select(product => new { product.Category.Slug, product.TargetAudience })
+            .Distinct()
+            .ToListAsync(cancellationToken);
         return new CatalogVocabulary(
             categories.ToHashSet(StringComparer.Ordinal),
             colors.ToHashSet(StringComparer.Ordinal),
-            sizes.Select(size => (size.Value, size.SizeType, size.SizeSystem)).ToHashSet());
+            sizes.Select(size => (size.Value, size.SizeType, size.SizeSystem)).ToHashSet(),
+            categorySizes.GroupBy(row => row.Slug).ToDictionary(
+                group => group.Key,
+                group => (IReadOnlySet<(string, string, string)>)group.Select(row => (row.Value, row.SizeType, row.SizeSystem)).ToHashSet()),
+            categoryAudiences.GroupBy(row => row.Slug).ToDictionary(
+                group => group.Key,
+                group => (IReadOnlySet<string>)group.Select(row => row.TargetAudience).ToHashSet(StringComparer.Ordinal)));
     }
+
+    /// <summary>Women and men also see unisex products.</summary>
+    public static bool AudienceIncludes(string requested, string productAudience) =>
+        requested == productAudience || (requested is "women" or "men" && productAudience == "unisex");
 }
 
-public sealed record FilterPatchResult(SearchFilters Filters, Dictionary<string, string> Preferences, bool FiltersChanged, bool PreferencesChanged, bool ResetApplied, IReadOnlyList<string> Errors)
+public sealed record FilterPatchResult(SearchFilters Filters, Dictionary<string, string> Preferences, bool FiltersChanged, bool PreferencesChanged, bool ResetApplied, IReadOnlyList<string> Errors, IReadOnlyList<string>? Dropped = null)
 {
+    public IReadOnlyList<string> DroppedFields => Dropped ?? [];
     public bool IsValid => Errors.Count == 0;
 }
 
 /// <summary>
-/// Validates and applies model-proposed filter changes. Fields that are not mentioned keep their values.
+/// Validates and applies model-proposed filter changes. Fields that are not mentioned keep their values
+/// (refine / continue), except when the category changes: that starts a new search topic, and only fields the
+/// model explicitly keeps with evidence from the current message carry over (e.g. "in the same color").
+/// Afterwards, carried-over filters that no active product of the category uses are dropped and reported.
 /// Evidence substring matching is a guardrail against obviously unsupported changes; it does not prove
 /// that the model understood the Hebrew message correctly.
 /// </summary>
@@ -92,6 +120,14 @@ public static partial class FilterPatcher
         }
 
         var normalizedMessage = Normalize(userMessage);
+        var newTopic = IsNewTopic(state, changes, normalizedMessage);
+        if (newTopic)
+        {
+            filters = new SearchFilters();
+            preferences.Clear();
+        }
+        var explicitlySet = new HashSet<string>(StringComparer.Ordinal);
+
         foreach (var change in changes.OrderBy(change => change.Op == FilterOperation.Reset ? 0 : 1))
         {
             var op = change.Op?.Trim().ToLowerInvariant();
@@ -99,6 +135,18 @@ public static partial class FilterPatcher
 
             if (op == FilterOperation.Keep)
             {
+                // Within a topic nothing changes; across a topic change, an evidenced keep carries the old value over.
+                if (newTopic && HasEvidence(change.Evidence, normalizedMessage))
+                {
+                    if (HardFields.Contains(field))
+                    {
+                        filters = With(filters, field, TextOf(state.Filters, field), NumberOf(state.Filters, field));
+                    }
+                    else if (PreferenceFields.Contains(field) && state.Preferences.TryGetValue(field["preference.".Length..], out var kept))
+                    {
+                        preferences[field["preference.".Length..]] = kept;
+                    }
+                }
                 continue;
             }
             if (op is not (FilterOperation.Set or FilterOperation.Clear or FilterOperation.Reset))
@@ -168,7 +216,11 @@ public static partial class FilterPatcher
                 continue;
             }
             filters = With(filters, field, text, number);
+            explicitlySet.Add(field);
         }
+
+        var dropped = new List<string>();
+        filters = DropInapplicable(filters, vocabulary, explicitlySet, dropped, errors);
 
         if (filters.MinPrice.HasValue && filters.MaxPrice.HasValue && filters.MinPrice > filters.MaxPrice)
         {
@@ -192,10 +244,93 @@ public static partial class FilterPatcher
             return Fail(state, $"At most {MaxPreferences} soft preferences are allowed.");
         }
 
+        if (newTopic)
+        {
+            dropped.InsertRange(0, HardFields
+                .Where(field => field != "category" && TextOf(state.Filters, field) is not null && TextOf(filters, field) is null && !dropped.Contains(field)));
+            dropped.AddRange(state.Preferences.Keys.Where(key => !preferences.ContainsKey(key)).Select(key => $"preference.{key}"));
+        }
+
         var preferencesChanged = preferences.Count != state.Preferences.Count
             || preferences.Any(pair => !state.Preferences.TryGetValue(pair.Key, out var value) || value != pair.Value);
-        return new FilterPatchResult(filters, preferences, filters != state.Filters, preferencesChanged, resetApplied, []);
+        return new FilterPatchResult(filters, preferences, filters != state.Filters, preferencesChanged, resetApplied, [], dropped);
     }
+
+    /// <summary>A different category with evidence, replacing an existing one, starts a new search topic.</summary>
+    private static bool IsNewTopic(WorkingState state, IReadOnlyList<FilterChange> changes, string normalizedMessage)
+    {
+        if (state.Filters.Category is null || changes.Any(change => change.Op?.Trim().ToLowerInvariant() == FilterOperation.Reset))
+        {
+            return false;
+        }
+        var category = changes.FirstOrDefault(change => change.Field?.Trim() == "category" && change.Op?.Trim().ToLowerInvariant() == FilterOperation.Set);
+        return category?.Value is { } value
+            && !string.Equals(value.Trim(), state.Filters.Category, StringComparison.Ordinal)
+            && HasEvidence(category.Evidence, normalizedMessage);
+    }
+
+    /// <summary>
+    /// Data-driven compatibility: a size or audience that no active product of the selected category uses can
+    /// only produce an empty result. Carried-over values are dropped and reported; a value the model set in
+    /// this very message is rejected so that the agent asks instead of silently searching for nothing.
+    /// </summary>
+    private static SearchFilters DropInapplicable(SearchFilters filters, CatalogVocabulary vocabulary, HashSet<string> explicitlySet, List<string> dropped, List<string> errors)
+    {
+        if (filters.Category is null)
+        {
+            return filters;
+        }
+
+        if ((filters.Size ?? filters.SizeType ?? filters.SizeSystem) is not null
+            && vocabulary.CategorySizes?.TryGetValue(filters.Category, out var sizes) == true
+            && !sizes.Any(size => (filters.Size is null || size.Value == filters.Size)
+                && (filters.SizeType is null || size.SizeType == filters.SizeType)
+                && (filters.SizeSystem is null || size.SizeSystem == filters.SizeSystem)))
+        {
+            string[] sizeFields = ["size", "sizeType", "sizeSystem"];
+            if (sizeFields.Any(explicitlySet.Contains))
+            {
+                errors.Add($"The requested size does not exist for category '{filters.Category}'.");
+                return filters;
+            }
+            dropped.AddRange(sizeFields.Where(field => TextOf(filters, field) is not null));
+            filters = filters with { Size = null, SizeType = null, SizeSystem = null };
+        }
+
+        if (filters.TargetAudience is { } audience
+            && vocabulary.CategoryAudiences?.TryGetValue(filters.Category, out var audiences) == true
+            && !audiences.Any(productAudience => CatalogVocabulary.AudienceIncludes(audience, productAudience)))
+        {
+            if (explicitlySet.Contains("targetAudience"))
+            {
+                errors.Add($"No products of category '{filters.Category}' exist for target audience '{audience}'.");
+                return filters;
+            }
+            dropped.Add("targetAudience");
+            filters = filters with { TargetAudience = null };
+        }
+        return filters;
+    }
+
+    private static string? TextOf(SearchFilters filters, string field) => field switch
+    {
+        "category" => filters.Category,
+        "color" => filters.Color,
+        "size" => filters.Size,
+        "sizeType" => filters.SizeType,
+        "sizeSystem" => filters.SizeSystem,
+        "targetAudience" => filters.TargetAudience,
+        "minPrice" => filters.MinPrice?.ToString(CultureInfo.InvariantCulture),
+        "maxPrice" => filters.MaxPrice?.ToString(CultureInfo.InvariantCulture),
+        _ => null
+    };
+
+    private static decimal? NumberOf(SearchFilters filters, string field) => field switch
+    {
+        "minPrice" => filters.MinPrice,
+        "maxPrice" => filters.MaxPrice,
+        _ => null
+    };
 
     private static string? ValidateValue(string field, string? value, string evidence, CatalogVocabulary vocabulary, out string? text, out decimal? number)
     {

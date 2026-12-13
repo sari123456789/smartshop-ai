@@ -56,7 +56,7 @@ public sealed class SemanticSearchTests(CatalogDatabaseFixture fixture) : IClass
 
         Assert.NotEmpty(result.Results);
         Assert.DoesNotContain(result.Results, item => item.Name == "Classic Comfort");
-        Assert.All(result.Results, item => Assert.True(item.Price <= 240));
+        Assert.All(result.Results.SelectMany(item => item.Variants), variant => Assert.True(variant.Price <= 240));
         Assert.All(result.Results, item => Assert.Equal("shoes", item.CategorySlug));
     }
 
@@ -67,11 +67,11 @@ public sealed class SemanticSearchTests(CatalogDatabaseFixture fixture) : IClass
         var result = await SearchAsync(new SearchFilters { Category = "shoes", Color = "white", Size = "39" }, WalkingPreference);
 
         Assert.DoesNotContain(result.Results, item => item.Name == "Classic Comfort");
-        Assert.All(result.Results, item =>
+        Assert.All(result.Results.SelectMany(item => item.Variants), variant =>
         {
-            Assert.Equal("39", item.Size);
-            Assert.Equal("white", item.ColorSlug);
-            Assert.True(item.StockQuantity > 0);
+            Assert.Equal("39", variant.Size);
+            Assert.Equal("white", variant.ColorSlug);
+            Assert.True(variant.StockQuantity > 0);
         });
     }
 
@@ -81,8 +81,8 @@ public sealed class SemanticSearchTests(CatalogDatabaseFixture fixture) : IClass
         var first = await SearchAsync(new SearchFilters { Category = "shoes" }, WalkingPreference);
         var second = await SearchAsync(new SearchFilters { Category = "shoes" }, WalkingPreference);
 
-        Assert.Equal(first.Results.Select(item => (item.VariantId, item.SemanticScore)), second.Results.Select(item => (item.VariantId, item.SemanticScore)));
-        var scores = first.Results.Select(item => item.SemanticScore!.Value).ToArray();
+        Assert.Equal(first.Results.Select(item => (item.ProductId, item.RelevanceScore)), second.Results.Select(item => (item.ProductId, item.RelevanceScore)));
+        var scores = first.Results.Select(item => item.RelevanceScore!.Value).ToArray();
         Assert.Equal(scores.OrderByDescending(score => score), scores);
         Assert.All(first.Results, item => Assert.False(string.IsNullOrWhiteSpace(item.Description)));
     }
@@ -202,13 +202,14 @@ public sealed class SemanticSearchTests(CatalogDatabaseFixture fixture) : IClass
 
         Assert.Equal(2, state.FilterVersion);
         Assert.Equal("אלגנטי", receipts[^1].Preferences["feature"]);
-        var onlyInFirst = walking.Results.Select(item => item.VariantId).Except(elegant.Results.Select(item => item.VariantId)).ToList();
+        var onlyInFirst = walking.Results.SelectMany(item => item.Variants).Select(variant => variant.VariantId).Except(elegant.Results.SelectMany(item => item.Variants).Select(variant => variant.VariantId)).ToList();
         Assert.NotEmpty(onlyInFirst);
         await Assert.ThrowsAsync<ResponseValidationException>(() => validator.ValidateAsync(state, receipts,
             new AiChatResponse { ResponseType = ResponseTypes.Recommendations, RecommendedVariantIds = onlyInFirst }, default));
         var current = await validator.ValidateAsync(state, receipts,
-            new AiChatResponse { ResponseType = ResponseTypes.Recommendations, RecommendedVariantIds = [elegant.Results[0].VariantId] }, default);
-        Assert.Equal(ResponseTypes.Recommendations, current.ResponseType);
+            new AiChatResponse { ResponseType = ResponseTypes.Recommendations, RecommendedVariantIds = [elegant.Results[0].Variants[0].VariantId] }, default);
+        // Accepted (current receipt). Without preference evidence it is shown as an alternative, not a recommendation.
+        Assert.Single(current.Products.Concat(current.Alternatives));
     }
 
     private async Task<SmartShop.Api.Mcp.AgentSearchResult> SearchAsync(SearchFilters filters, FilterChange? preference, int limit = 10, IEmbeddingProvider? provider = null)

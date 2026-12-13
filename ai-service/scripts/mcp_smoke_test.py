@@ -91,7 +91,7 @@ async def run_smoke_test() -> None:
         results = search.get("results") or []
         if search.get("status") != "ok" or not results:
             raise RuntimeError("The filtered search returned no results.")
-        print(f"Search returned {len(results)} variants with filterVersion {search['filterVersion']}.")
+        print(f"Search returned {len(results)} products with filterVersion {search['filterVersion']}.")
 
         invented = get_structured_content(await call(run_id, "search_products", {
             "changes": [{"field": "maxPrice", "op": "clear", "evidence": "בלי תקציב"}]}))
@@ -99,7 +99,7 @@ async def run_smoke_test() -> None:
             raise RuntimeError("A change without evidence in the user message was accepted.")
         print("Change without evidence: correctly rejected.")
 
-        previous = [{"position": 1, "variantId": results[0]["variantId"], "productId": results[0]["productId"], "kind": "exact"}]
+        previous = [{"position": 1, "variantId": results[0]["variants"][0]["variantId"], "productId": results[0]["productId"], "kind": "exact"}]
         followup_run = await create_run(http_client, "פרטים על מוצר 1", previous)
         details = get_structured_content(await call(followup_run, "get_product_details", {"position": 1}))
         availability = get_structured_content(await call(followup_run, "check_availability", {"position": 1}))

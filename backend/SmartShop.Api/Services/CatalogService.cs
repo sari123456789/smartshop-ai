@@ -48,7 +48,9 @@ public sealed class CatalogService(SmartShopDbContext db) : ICatalogService
         }
         if (!string.IsNullOrWhiteSpace(request.TargetAudience))
         {
-            products = products.Where(product => product.TargetAudience == request.TargetAudience);
+            // Women and men also see unisex products (same rule as CatalogVocabulary.AudienceIncludes).
+            var includeUnisex = request.TargetAudience is "women" or "men";
+            products = products.Where(product => product.TargetAudience == request.TargetAudience || (includeUnisex && product.TargetAudience == "unisex"));
         }
 
         var productRows = await products.Where(product => variants.Any(variant => variant.ProductId == product.Id))

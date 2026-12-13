@@ -43,6 +43,7 @@ _PREFERENCE_PATTERNS = {
 }
 _CLEAR_PREFERENCES_PATTERN = r"בלי העדפות|לא משנה הסגנון"
 _POSITION_PATTERN = r"(?:מוצר|פריט)\s*(?:מספר\s*)?(\d+)"
+_MORE_PATTERN = r"(?:תראה|תראי|הראה|הראי)\s+(?:לי\s+)?עוד|עוד (?:אפשרויות|מוצרים|תוצאות)"
 
 
 def _candidates(token: str) -> list[str]:
@@ -126,12 +127,14 @@ class DeterministicShoppingLlm(BaseLlm):
                 tool = "check_availability" if re.search(r"מלאי|זמין", message) else "get_product_details"
                 return _call(tool, {"position": int(position.group(1))})
             has_category = approved.get("category") or any(change["field"] == "category" for change in changes)
+            if not changes and approved.get("category") and re.search(_MORE_PATTERN, message):
+                return _call("search_products", {"changes": [], "limit": MAX_ITEMS_IN_REPLY, "excludeShown": True})
             if not changes:
                 question = "מה תרצי לשנות בחיפוש?" if approved.get("category") else "איזה סוג מוצר תרצי לחפש?"
                 return _final("clarification", question)
             if not has_category and not is_reset:
                 return _final("clarification", "איזה סוג מוצר תרצי לחפש? למשל נעליים, חולצות, חצאיות, מעילים או תיקים.")
-            return _call("search_products", {"changes": changes, "limit": 10})
+            return _call("search_products", {"changes": changes, "limit": MAX_ITEMS_IN_REPLY})
 
         if last_name == "search_products":
             status = payload.get("status")
@@ -141,10 +144,13 @@ class DeterministicShoppingLlm(BaseLlm):
                 return _final("clarification", "החיפוש לפי העדפות תיאוריות אינו זמין כרגע. לחפש בלי ההעדפה?")
             if status != "ok":
                 return _final("clarification", "לא הצלחתי להבין את השינוי. אפשר לנסח שוב?")
-            results = payload.get("results") or []
+            results = [item for item in payload.get("results") or [] if item.get("variants")]
             if results:
-                ids = [item["variantId"] for item in results[:MAX_ITEMS_IN_REPLY]]
-                return _final("recommendations", "מצאתי התאמות בקטלוג.", exact=ids)
+                chosen = results[:MAX_ITEMS_IN_REPLY]
+                ids = [item["variants"][0]["variantId"] for item in chosen]
+                preferences = list((payload.get("preferences") or {}).values())
+                quotes = [_mock_quote(item, preferences) for item in chosen] if preferences else []
+                return _final("recommendations", "מצאתי התאמות בקטלוג.", exact=ids, evidence=quotes)
             applied = payload.get("appliedFilters") or {}
             relax = "price" if applied.get("maxPrice") is not None else "color" if applied.get("color") else None
             if relax:
@@ -192,12 +198,21 @@ def _call(name: str, args: dict[str, Any]) -> types.Part:
     return types.Part(function_call=types.FunctionCall(id=f"mock-{uuid.uuid4().hex[:12]}", name=name, args=args))
 
 
+def _mock_quote(product: dict[str, Any], preferences: list[str]) -> str:
+    """Naive on purpose: the first tag sharing a 3-letter stem with a preference word, else "".
+    C# decides whether the quote is real evidence; the mock only exercises the contract."""
+    stems = {word[:3] for preference in preferences for word in preference.split() if len(word) >= 3}
+    return next((tag for tag in product.get("tags") or [] if any(stem in tag for stem in stems)), "")
+
+
 def _final(response_type: str, message: str, exact: list[int] | None = None,
-           alternative: list[int] | None = None, referenced: list[int] | None = None) -> types.Part:
+           alternative: list[int] | None = None, referenced: list[int] | None = None,
+           evidence: list[str] | None = None) -> types.Part:
     return _call(FINAL_ANSWER_TOOL, {
         "response_type": response_type,
         "message": f"{MOCK_LABEL}\n{message}" if response_type != "clarification" else message,
         "exact_variant_ids": exact or [],
         "alternative_variant_ids": alternative or [],
         "referenced_variant_ids": referenced or [],
+        "evidence_quotes": evidence or [],
     })

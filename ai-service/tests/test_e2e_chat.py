@@ -142,10 +142,12 @@ def test_semantic_preferences_rank_within_hard_filters_and_persist() -> None:
     conversation = Conversation()
 
     first = conversation.ok(WALKING)
-    assert first["responseType"] == "recommendations"
+    # Verified matches are recommendations, the rest alternatives; both satisfy every hard filter.
+    assert first["responseType"] in ("recommendations", "alternatives")
     assert first["appliedPreferences"] == {"feature": "נוחות להליכה"}
     assert filters(first) == {"category": "shoes", "size": "38", "maxPrice": 300}
-    for card in first["products"]:
+    assert first["products"] or first["alternatives"]
+    for card in first["products"] + first["alternatives"]:
         assert card["size"] == "38" and card["price"] <= 300
 
     follow_up = conversation.ok("ובשחור?")
@@ -160,3 +162,25 @@ def test_semantic_preferences_rank_within_hard_filters_and_persist() -> None:
     reset = conversation.ok("חיפוש חדש")
     assert reset["responseType"] == "reset"
     assert reset["appliedPreferences"] == {} and filters(reset) == {}
+
+
+def test_switching_category_starts_a_new_search_instead_of_returning_nothing() -> None:
+    conversation = Conversation()
+    first = conversation.ok("נעליים נוחות להליכה")
+    assert first["appliedPreferences"]
+
+    second = conversation.ok("חצאית")
+
+    assert second["responseType"] == "recommendations"
+    assert filters(second) == {"category": "skirts"}
+    assert not second["appliedPreferences"]
+    assert second["products"] and all(card["category"] == "חצאיות" for card in second["products"])
+
+
+def test_soft_preference_cards_are_labelled_by_verified_evidence() -> None:
+    body = Conversation().ok("נעליים נוחות")
+    assert body["products"] or body["alternatives"]
+    # Recommendations carry verified catalog evidence; everything else is an alternative without that claim.
+    assert all(card["preferenceMatch"] == "matched" and card["matchReason"] for card in body["products"])
+    assert all(card["preferenceMatch"] == "unverified" and not card["matchReason"] for card in body["alternatives"])
+    assert "כל הדרישות" not in body["message"]

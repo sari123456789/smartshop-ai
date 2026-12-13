@@ -1,0 +1,2736 @@
+{
+ "k": 3,
+ "sweep": [
+  {
+   "weight": 0.0,
+   "precision_at_k": 0.548,
+   "recall_at_k": 0.94,
+   "unsupported_in_top_k": 19,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Harbor Court"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.3333333333333333,
+     "recall": 0.5,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Classic Comfort",
+      "Velora Street"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 0.6666666666666666,
+     "recall": 0.6666666666666666,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Northline Runner"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Classic Comfort",
+      "Velora Street"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Morrow Loafer",
+      "Luma Ballet",
+      "Classic Comfort"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Northline Runner"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Classic Comfort",
+      "Northline Runner"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Solstice Tee",
+      "Mica Linen Shirt"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Mica Linen Shirt",
+      "Foundry Oxford"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Aster Midi Skirt",
+      "Meadow Tier Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Switchback Parka",
+      "Willow Rain Shell",
+      "Boreal Wool Coat"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Northline Runner"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.1,
+   "precision_at_k": 0.595,
+   "recall_at_k": 1.0,
+   "unsupported_in_top_k": 17,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Harbor Court"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Classic Comfort",
+      "Luma Ballet"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Mica Linen Shirt",
+      "Juniper Knit"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.2,
+   "precision_at_k": 0.595,
+   "recall_at_k": 1.0,
+   "unsupported_in_top_k": 17,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Harbor Court"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Classic Comfort",
+      "Luma Ballet"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Mica Linen Shirt",
+      "Juniper Knit"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.3,
+   "precision_at_k": 0.595,
+   "recall_at_k": 1.0,
+   "unsupported_in_top_k": 17,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Harbor Court"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Classic Comfort",
+      "Luma Ballet"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Mica Linen Shirt",
+      "Juniper Knit"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.4,
+   "precision_at_k": 0.595,
+   "recall_at_k": 1.0,
+   "unsupported_in_top_k": 17,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Harbor Court"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Classic Comfort",
+      "Luma Ballet"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Mica Linen Shirt",
+      "Juniper Knit"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.5,
+   "precision_at_k": 0.595,
+   "recall_at_k": 1.0,
+   "unsupported_in_top_k": 17,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Harbor Court"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Classic Comfort",
+      "Luma Ballet"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Mica Linen Shirt",
+      "Juniper Knit"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.6,
+   "precision_at_k": 0.595,
+   "recall_at_k": 1.0,
+   "unsupported_in_top_k": 17,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Harbor Court"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Classic Comfort",
+      "Luma Ballet"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Mica Linen Shirt",
+      "Juniper Knit"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.7,
+   "precision_at_k": 0.595,
+   "recall_at_k": 1.0,
+   "unsupported_in_top_k": 17,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Harbor Court"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Luma Ballet",
+      "Northline Runner"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Atlas Trail",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Juniper Knit",
+      "Mica Linen Shirt"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.8,
+   "precision_at_k": 0.548,
+   "recall_at_k": 0.952,
+   "unsupported_in_top_k": 19,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 0.6666666666666666,
+     "recall": 0.6666666666666666,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Morrow Loafer"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Luma Ballet",
+      "Northline Runner"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 0.6666666666666666,
+     "recall": 0.6666666666666666,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Atlas Trail",
+      "Northline Runner"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Juniper Knit",
+      "Mica Linen Shirt"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 0.9,
+   "precision_at_k": 0.524,
+   "recall_at_k": 0.917,
+   "unsupported_in_top_k": 20,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 0.6666666666666666,
+     "recall": 0.6666666666666666,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Morrow Loafer"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.3333333333333333,
+     "recall": 0.5,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Luma Ballet",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 0.6666666666666666,
+     "recall": 0.6666666666666666,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Atlas Trail",
+      "Northline Runner"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Juniper Knit",
+      "Mica Linen Shirt"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  },
+  {
+   "weight": 1.0,
+   "precision_at_k": 0.524,
+   "recall_at_k": 0.917,
+   "unsupported_in_top_k": 20,
+   "grounded_false_positives": 0,
+   "per_query": {
+    "shoes-comfort": {
+     "precision": 0.6666666666666666,
+     "recall": 0.6666666666666666,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Pebble Sandal",
+      "Morrow Loafer"
+     ]
+    },
+    "shoes-light": {
+     "precision": 0.3333333333333333,
+     "recall": 0.5,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Luma Ballet",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-long-walks": {
+     "precision": 0.6666666666666666,
+     "recall": 0.6666666666666666,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Classic Comfort",
+      "Atlas Trail",
+      "Northline Runner"
+     ]
+    },
+    "shoes-running": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Northline Runner",
+      "Luma Ballet",
+      "Atlas Trail"
+     ]
+    },
+    "shoes-elegant": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Luma Ballet",
+      "Morrow Loafer",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-hiking": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Pebble Sandal"
+     ]
+    },
+    "shoes-transition": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Ridge Chelsea",
+      "Pebble Sandal",
+      "Cedar High Top"
+     ]
+    },
+    "shoes-comfort-200": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Pebble Sandal",
+      "Luma Ballet"
+     ]
+    },
+    "shirts-work": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Foundry Oxford",
+      "Tandem Polo",
+      "Solstice Tee"
+     ]
+    },
+    "shirts-breathable-summer": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Solstice Tee",
+      "Juniper Knit",
+      "Mica Linen Shirt"
+     ]
+    },
+    "skirts-pockets": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Meadow Tier Skirt",
+      "Aster Midi Skirt",
+      "Willow Wrap Skirt"
+     ]
+    },
+    "skirts-evening": {
+     "precision": 0.3333333333333333,
+     "recall": 1.0,
+     "unsupported": 2,
+     "grounded_false": 0,
+     "top": [
+      "Mistral Long Skirt",
+      "Willow Wrap Skirt",
+      "Lark Linen Skirt"
+     ]
+    },
+    "coats-rain": {
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Willow Rain Shell",
+      "Switchback Parka",
+      "Slate Trench"
+     ]
+    },
+    "coats-warm-winter": {
+     "precision": 1.0,
+     "recall": 1.0,
+     "unsupported": 0,
+     "grounded_false": 0,
+     "top": [
+      "Boreal Wool Coat",
+      "Copper Puffer",
+      "Cloudcrest Coat"
+     ]
+    },
+    "shoes-waterproof-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 3,
+     "grounded_false": 0,
+     "top": [
+      "Atlas Trail",
+      "Classic Comfort",
+      "Harbor Court"
+     ]
+    },
+    "bags-travel-absent": {
+     "precision": null,
+     "recall": null,
+     "unsupported": 1,
+     "grounded_false": 0,
+     "top": [
+      "Nacre Crossbody"
+     ]
+    }
+   }
+  }
+ ],
+ "candidates": {
+  "shoes-comfort": [
+   {
+    "name": "Classic Comfort",
+    "semanticScore": 0.7448,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.7136,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Harbor Court",
+    "semanticScore": 0.6803,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Morrow Loafer",
+    "semanticScore": 0.712,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Atlas Trail",
+    "semanticScore": 0.6987,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Northline Runner",
+    "semanticScore": 0.6766,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.6753,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cedar High Top",
+    "semanticScore": 0.6728,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ridge Chelsea",
+    "semanticScore": 0.6624,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Velora Street",
+    "semanticScore": 0.6287,
+    "lexicalScore": 0
+   }
+  ],
+  "shoes-light": [
+   {
+    "name": "Northline Runner",
+    "semanticScore": 0.639,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Classic Comfort",
+    "semanticScore": 0.6799,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.6747,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.6569,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Harbor Court",
+    "semanticScore": 0.6554,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Morrow Loafer",
+    "semanticScore": 0.6425,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cedar High Top",
+    "semanticScore": 0.6382,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Atlas Trail",
+    "semanticScore": 0.6182,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Velora Street",
+    "semanticScore": 0.6176,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ridge Chelsea",
+    "semanticScore": 0.602,
+    "lexicalScore": 0
+   }
+  ],
+  "shoes-long-walks": [
+   {
+    "name": "Classic Comfort",
+    "semanticScore": 0.7419,
+    "lexicalScore": 0.4036
+   },
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.6997,
+    "lexicalScore": 0.4036
+   },
+   {
+    "name": "Atlas Trail",
+    "semanticScore": 0.7213,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Northline Runner",
+    "semanticScore": 0.715,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ridge Chelsea",
+    "semanticScore": 0.6776,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.6722,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cedar High Top",
+    "semanticScore": 0.6657,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Morrow Loafer",
+    "semanticScore": 0.664,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Harbor Court",
+    "semanticScore": 0.6612,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Velora Street",
+    "semanticScore": 0.6391,
+    "lexicalScore": 0
+   }
+  ],
+  "shoes-running": [
+   {
+    "name": "Northline Runner",
+    "semanticScore": 0.7429,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.6981,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Atlas Trail",
+    "semanticScore": 0.6761,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Classic Comfort",
+    "semanticScore": 0.6751,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Harbor Court",
+    "semanticScore": 0.6707,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Velora Street",
+    "semanticScore": 0.6631,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.6526,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ridge Chelsea",
+    "semanticScore": 0.6492,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cedar High Top",
+    "semanticScore": 0.6366,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Morrow Loafer",
+    "semanticScore": 0.6174,
+    "lexicalScore": 0
+   }
+  ],
+  "shoes-elegant": [
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.686,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Morrow Loafer",
+    "semanticScore": 0.6772,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.661,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Harbor Court",
+    "semanticScore": 0.6533,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Classic Comfort",
+    "semanticScore": 0.6526,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cedar High Top",
+    "semanticScore": 0.651,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ridge Chelsea",
+    "semanticScore": 0.6419,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Velora Street",
+    "semanticScore": 0.6312,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Atlas Trail",
+    "semanticScore": 0.6291,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Northline Runner",
+    "semanticScore": 0.5941,
+    "lexicalScore": 0
+   }
+  ],
+  "shoes-hiking": [
+   {
+    "name": "Atlas Trail",
+    "semanticScore": 0.6921,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Classic Comfort",
+    "semanticScore": 0.6261,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.6202,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cedar High Top",
+    "semanticScore": 0.5928,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Harbor Court",
+    "semanticScore": 0.5829,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Northline Runner",
+    "semanticScore": 0.5773,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ridge Chelsea",
+    "semanticScore": 0.574,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.5684,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Morrow Loafer",
+    "semanticScore": 0.5562,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Velora Street",
+    "semanticScore": 0.542,
+    "lexicalScore": 0
+   }
+  ],
+  "shoes-transition": [
+   {
+    "name": "Ridge Chelsea",
+    "semanticScore": 0.6866,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.6214,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cedar High Top",
+    "semanticScore": 0.6164,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Classic Comfort",
+    "semanticScore": 0.6114,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Atlas Trail",
+    "semanticScore": 0.6033,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Northline Runner",
+    "semanticScore": 0.6005,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Morrow Loafer",
+    "semanticScore": 0.5988,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Harbor Court",
+    "semanticScore": 0.5964,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.5837,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Velora Street",
+    "semanticScore": 0.5709,
+    "lexicalScore": 0
+   }
+  ],
+  "shoes-comfort-200": [
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.7136,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.6753,
+    "lexicalScore": 0
+   }
+  ],
+  "shirts-work": [
+   {
+    "name": "Foundry Oxford",
+    "semanticScore": 0.6889,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Tandem Polo",
+    "semanticScore": 0.6509,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Solstice Tee",
+    "semanticScore": 0.6334,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Mica Linen Shirt",
+    "semanticScore": 0.624,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Daybreak Henley",
+    "semanticScore": 0.6192,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Juniper Knit",
+    "semanticScore": 0.6099,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Fern Rib Top",
+    "semanticScore": 0.6071,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cloudline Blouse",
+    "semanticScore": 0.6051,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Drift Overshirt",
+    "semanticScore": 0.5944,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Paperwing Tunic",
+    "semanticScore": 0.5935,
+    "lexicalScore": 0
+   }
+  ],
+  "shirts-breathable-summer": [
+   {
+    "name": "Solstice Tee",
+    "semanticScore": 0.7405,
+    "lexicalScore": 0.3071
+   },
+   {
+    "name": "Mica Linen Shirt",
+    "semanticScore": 0.6816,
+    "lexicalScore": 0.3071
+   },
+   {
+    "name": "Juniper Knit",
+    "semanticScore": 0.6979,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Foundry Oxford",
+    "semanticScore": 0.6627,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Paperwing Tunic",
+    "semanticScore": 0.6573,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Daybreak Henley",
+    "semanticScore": 0.6539,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cloudline Blouse",
+    "semanticScore": 0.6499,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Tandem Polo",
+    "semanticScore": 0.6456,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Fern Rib Top",
+    "semanticScore": 0.645,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Drift Overshirt",
+    "semanticScore": 0.6438,
+    "lexicalScore": 0
+   }
+  ],
+  "skirts-pockets": [
+   {
+    "name": "Meadow Tier Skirt",
+    "semanticScore": 0.7123,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Aster Midi Skirt",
+    "semanticScore": 0.69,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Willow Wrap Skirt",
+    "semanticScore": 0.6853,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Marlow Pleat Skirt",
+    "semanticScore": 0.6684,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cinder Denim Skirt",
+    "semanticScore": 0.667,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Mistral Long Skirt",
+    "semanticScore": 0.6656,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Sable Knit Skirt",
+    "semanticScore": 0.6639,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Tide Cotton Skirt",
+    "semanticScore": 0.6619,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Lark Linen Skirt",
+    "semanticScore": 0.6541,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Orchard A-Line",
+    "semanticScore": 0.6405,
+    "lexicalScore": 0
+   }
+  ],
+  "skirts-evening": [
+   {
+    "name": "Mistral Long Skirt",
+    "semanticScore": 0.6364,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Willow Wrap Skirt",
+    "semanticScore": 0.608,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Lark Linen Skirt",
+    "semanticScore": 0.5951,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Marlow Pleat Skirt",
+    "semanticScore": 0.5932,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Sable Knit Skirt",
+    "semanticScore": 0.5908,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Meadow Tier Skirt",
+    "semanticScore": 0.5792,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Aster Midi Skirt",
+    "semanticScore": 0.5789,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Orchard A-Line",
+    "semanticScore": 0.5693,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Tide Cotton Skirt",
+    "semanticScore": 0.5658,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cinder Denim Skirt",
+    "semanticScore": 0.5557,
+    "lexicalScore": 0
+   }
+  ],
+  "coats-rain": [
+   {
+    "name": "Willow Rain Shell",
+    "semanticScore": 0.7313,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Switchback Parka",
+    "semanticScore": 0.7266,
+    "lexicalScore": 1
+   },
+   {
+    "name": "Slate Trench",
+    "semanticScore": 0.6752,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cloudcrest Coat",
+    "semanticScore": 0.6602,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ember Wool Jacket",
+    "semanticScore": 0.656,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Boreal Wool Coat",
+    "semanticScore": 0.6526,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Copper Puffer",
+    "semanticScore": 0.6512,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Fieldnote Utility Coat",
+    "semanticScore": 0.6484,
+    "lexicalScore": 0
+   }
+  ],
+  "coats-warm-winter": [
+   {
+    "name": "Boreal Wool Coat",
+    "semanticScore": 0.7657,
+    "lexicalScore": 0.3616
+   },
+   {
+    "name": "Copper Puffer",
+    "semanticScore": 0.7322,
+    "lexicalScore": 0.3616
+   },
+   {
+    "name": "Cloudcrest Coat",
+    "semanticScore": 0.7195,
+    "lexicalScore": 0.3616
+   },
+   {
+    "name": "Slate Trench",
+    "semanticScore": 0.709,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ember Wool Jacket",
+    "semanticScore": 0.7011,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Switchback Parka",
+    "semanticScore": 0.6869,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Willow Rain Shell",
+    "semanticScore": 0.6733,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Fieldnote Utility Coat",
+    "semanticScore": 0.6203,
+    "lexicalScore": 0
+   }
+  ],
+  "shoes-waterproof-absent": [
+   {
+    "name": "Atlas Trail",
+    "semanticScore": 0.6684,
+    "lexicalScore": 0.4432
+   },
+   {
+    "name": "Classic Comfort",
+    "semanticScore": 0.6336,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Harbor Court",
+    "semanticScore": 0.63,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Pebble Sandal",
+    "semanticScore": 0.6188,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Northline Runner",
+    "semanticScore": 0.6138,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Ridge Chelsea",
+    "semanticScore": 0.606,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Luma Ballet",
+    "semanticScore": 0.595,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Cedar High Top",
+    "semanticScore": 0.5949,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Morrow Loafer",
+    "semanticScore": 0.5785,
+    "lexicalScore": 0
+   },
+   {
+    "name": "Velora Street",
+    "semanticScore": 0.5592,
+    "lexicalScore": 0
+   }
+  ],
+  "bags-travel-absent": [
+   {
+    "name": "Nacre Crossbody",
+    "semanticScore": 0.6974,
+    "lexicalScore": 0
+   }
+  ]
+ }
+}
