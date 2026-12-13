@@ -1,0 +1,26 @@
+# Allowlist: only what backend/Dockerfile needs is sent to the build context.
+*
+!global.json
+!backend/
+!frontend/
+
+# Never include build output, dependencies or local secrets.
+**/bin/
+**/obj/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/.vscode/
+**/*.user
+**/.env
+**/.env.*
+**/appsettings.*.local.json
+**/appsettings.Local.json
+**/*.pem
+**/*.key
+**/*.pfx
+**/credentials.json
+**/application_default_credentials.json
+**/service-account*.json
+**/TestResults/
+backend/Dockerfile

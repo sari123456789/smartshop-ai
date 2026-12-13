@@ -1,0 +1,21 @@
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --text: #1d2433; --muted: #5d6678; --border: #dde1ea;
+  --accent: #3a4fd8; --accent-soft: #e8ebff; --alt: #a35400; --alt-soft: #fff1e0;
+  --pref: #6a3fb5; --pref-soft: #f1eafd; --ok: #1d7a43; --warn: #9a6700; --warn-soft: #fff6d6;
+  --danger: #b3261e; --danger-soft: #fdecea;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151c; --surface: #1b1f29; --text: #e8eaf0; --muted: #a2a9b8; --border: #2e3442;
+    --accent: #8b9bff; --accent-soft: #252c55; --alt: #ffb065; --alt-soft: #3a2a17;
+    --pref: #c4a5ff; --pref-soft: #2e2347; --ok: #6fd49b; --warn: #f1c453; --warn-soft: #3a3016;
+    --danger: #ff8a80; --danger-soft: #3d1f1c;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: "Segoe UI", "Arial Hebrew", Arial, sans-serif; background: var(--bg); color: var(--text); }
+button { font: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -1,0 +1,203 @@
+"""Deterministic BaseLlm used when AI_MODE=mock.
+
+It replaces only the LLM. Tool calls still go through the real ADK Runner, the real MCP toolset,
+the C# backend and PostgreSQL. It proposes filter *changes* with evidence copied from the user
+message, exactly like Gemini is instructed to. Its tiny rule-based Hebrew parser exists only for
+repeatable tests and says nothing about real language understanding.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from typing import Any, AsyncGenerator
+
+from google.adk.models import BaseLlm, LlmCapabilities, LlmRequest, LlmResponse
+from google.genai import types
+
+from .trust import FINAL_ANSWER_TOOL
+
+MOCK_LABEL = "[מצב בדיקה – מודל דטרמיניסטי, לא Gemini]"
+CONTEXT_HEADER = "הקשר מערכת (לקריאה בלבד, אינו הודעת המשתמש):"
+MAX_ITEMS_IN_REPLY = 3
+
+_COLOR_STEMS = {"white": ("לבן", "לבנ"), "black": ("שחור",), "blue": ("כחול",),
+                "green": ("ירוק",), "red": ("אדום", "אדומ")}
+_CATEGORY_STEMS = {"shoes": ("נעל",), "shirts": ("חולצ",), "skirts": ("חצאי",),
+                   "coats": ("מעיל",), "bags": ("תיק",)}
+_AUDIENCE_WORDS = {"לנשים": "women", "לגברים": "men"}
+_HEBREW_PREFIXES = "ובהלמש"
+
+_CLEAR_PATTERNS = {
+    "color": r"לא משנה (?:ה)?צבע|כל צבע|בלי (?:העדפת )?צבע",
+    "maxPrice": r"בלי (?:הגבלת |מגבלת )?(?:מחיר|תקציב)|לא משנה (?:ה)?מחיר",
+    "size": r"לא משנה (?:ה)?מידה|כל מידה",
+}
+_RESET_PATTERN = r"חיפוש חדש|מההתחלה|להתחיל מחדש"
+# Soft preferences: the value is the user's own words; C# embeds it for ranking only.
+_PREFERENCE_PATTERNS = {
+    "preference.feature": r"נוח(?:ות|ה|ים)?(?:\s+להליכה)?|קלילות|קלילה|קלות",
+    "preference.style": r"אלגנטי(?:ות|ת|ים)?|ספורטיבי(?:ות|ת|ים)?",
+    "preference.occasion": r"לעבודה|לקיץ|לחורף|לערב|לטיולים",
+}
+_CLEAR_PREFERENCES_PATTERN = r"בלי העדפות|לא משנה הסגנון"
+_POSITION_PATTERN = r"(?:מוצר|פריט)\s*(?:מספר\s*)?(\d+)"
+
+
+def _candidates(token: str) -> list[str]:
+    # "ובשחור" -> ["ובשחור", "בשחור", "שחור"]: strip up to two one-letter Hebrew prefixes.
+    result = [token]
+    for _ in range(2):
+        if len(result[-1]) > 3 and result[-1][0] in _HEBREW_PREFIXES:
+            result.append(result[-1][1:])
+    return result
+
+
+def propose_changes(text: str, current_preferences: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    """Proposes filter and preference changes with evidence copied verbatim from the message."""
+    changes: dict[str, dict[str, Any]] = {}
+
+    if clear := re.search(_CLEAR_PREFERENCES_PATTERN, text):
+        for key in sorted(current_preferences or {}):
+            changes[f"preference.{key}"] = {"field": f"preference.{key}", "op": "clear", "evidence": clear.group(0)}
+    else:
+        for field, pattern in _PREFERENCE_PATTERNS.items():
+            if match := re.search(pattern, text):
+                changes[field] = {"field": field, "op": "set", "value": match.group(0), "evidence": match.group(0)}
+
+    for field, pattern in _CLEAR_PATTERNS.items():
+        if match := re.search(pattern, text):
+            changes[field] = {"field": field, "op": "clear", "evidence": match.group(0)}
+
+    for token in re.findall(r"[֐-׿A-Za-z0-9]+", text):
+        for candidate in _candidates(token):
+            for slug, stems in _CATEGORY_STEMS.items():
+                if "category" not in changes and candidate.startswith(stems):
+                    changes["category"] = {"field": "category", "op": "set", "value": slug, "evidence": token}
+            for slug, stems in _COLOR_STEMS.items():
+                if "color" not in changes and candidate.startswith(stems):
+                    changes["color"] = {"field": "color", "op": "set", "value": slug, "evidence": token}
+            if candidate == "חול" and "color" not in changes:
+                changes["color"] = {"field": "color", "op": "set", "value": "sand", "evidence": token}
+        if token in _AUDIENCE_WORDS:
+            changes["targetAudience"] = {"field": "targetAudience", "op": "set", "value": _AUDIENCE_WORDS[token], "evidence": token}
+
+    if size := re.search(r"מידה\s+([0-9]{2}|XS|S|M|L|XL|XXL)\b", text, re.IGNORECASE):
+        changes.setdefault("size", {"field": "size", "op": "set", "value": size.group(1).upper(), "evidence": size.group(0)})
+    if price := re.search(r"עד\s+([0-9]+)", text):
+        changes.setdefault("maxPrice", {"field": "maxPrice", "op": "set", "value": price.group(1), "evidence": price.group(0)})
+
+    ordered = list(changes.values())
+    if reset := re.search(_RESET_PATTERN, text):
+        ordered.insert(0, {"field": "all", "op": "reset", "evidence": reset.group(0)})
+    return ordered
+
+
+class DeterministicShoppingLlm(BaseLlm):
+    model: str = "smartshop-deterministic-mock"
+
+    @property
+    def capabilities(self) -> LlmCapabilities:
+        return LlmCapabilities(output_schema_and_tools=False)
+
+    @classmethod
+    def supported_models(cls) -> list[str]:
+        return [r"smartshop-deterministic-mock"]
+
+    async def generate_content_async(
+        self, llm_request: LlmRequest, stream: bool = False
+    ) -> AsyncGenerator[LlmResponse, None]:
+        yield LlmResponse(
+            content=types.Content(role="model", parts=[self._next_part(llm_request)]),
+            usage_metadata=types.GenerateContentResponseUsageMetadata(prompt_token_count=0, candidates_token_count=0),
+        )
+
+    def _next_part(self, request: LlmRequest) -> types.Part:
+        message, context = _user_turn(request.contents)
+        approved = context.get("approvedFilters") or {}
+        last_name, last_response = _last_function_response(request.contents)
+        payload = (last_response or {}).get("structuredContent") or {}
+        changes = propose_changes(message, context.get("preferences") or {})
+        is_reset = any(change["op"] == "reset" for change in changes)
+
+        if last_name is None:
+            if position := re.search(_POSITION_PATTERN, message):
+                tool = "check_availability" if re.search(r"מלאי|זמין", message) else "get_product_details"
+                return _call(tool, {"position": int(position.group(1))})
+            has_category = approved.get("category") or any(change["field"] == "category" for change in changes)
+            if not changes:
+                question = "מה תרצי לשנות בחיפוש?" if approved.get("category") else "איזה סוג מוצר תרצי לחפש?"
+                return _final("clarification", question)
+            if not has_category and not is_reset:
+                return _final("clarification", "איזה סוג מוצר תרצי לחפש? למשל נעליים, חולצות, חצאיות, מעילים או תיקים.")
+            return _call("search_products", {"changes": changes, "limit": 10})
+
+        if last_name == "search_products":
+            status = payload.get("status")
+            if status == "needs_clarification":
+                return _final("reset", "התחלנו חיפוש חדש.") if is_reset else _final("clarification", "איזה סוג מוצר תרצי לחפש?")
+            if status == "embedding_unavailable":
+                return _final("clarification", "החיפוש לפי העדפות תיאוריות אינו זמין כרגע. לחפש בלי ההעדפה?")
+            if status != "ok":
+                return _final("clarification", "לא הצלחתי להבין את השינוי. אפשר לנסח שוב?")
+            results = payload.get("results") or []
+            if results:
+                ids = [item["variantId"] for item in results[:MAX_ITEMS_IN_REPLY]]
+                return _final("recommendations", "מצאתי התאמות בקטלוג.", exact=ids)
+            applied = payload.get("appliedFilters") or {}
+            relax = "price" if applied.get("maxPrice") is not None else "color" if applied.get("color") else None
+            if relax:
+                return _call("find_alternatives", {"relaxationType": relax})
+            return _final("no_matches", "לא מצאתי מוצרים זמינים שתואמים לבקשה.")
+
+        if last_name == "find_alternatives":
+            alternatives = payload.get("alternatives") or []
+            if alternatives:
+                ids = [item["variant"]["variantId"] for item in alternatives[:MAX_ITEMS_IN_REPLY]]
+                return _final("alternatives", "לא מצאתי התאמה מדויקת, אבל יש חלופות קרובות.", alternative=ids)
+            return _final("no_matches", "לא מצאתי מוצרים זמינים שתואמים לבקשה, וגם לא חלופות קרובות.")
+
+        if last_name == "get_product_details" and (payload.get("variant") or {}).get("id"):
+            return _final("product_details", "אלה פרטי המוצר.", referenced=[payload["variant"]["id"]])
+        if last_name == "check_availability" and payload.get("variantId"):
+            return _final("availability", "זה מצב המלאי.", referenced=[payload["variantId"]])
+        return _final("clarification", "לא מצאתי מוצר במיקום הזה. לאיזה מוצר התכוונת?")
+
+
+def _user_turn(contents: list[types.Content]) -> tuple[str, dict[str, Any]]:
+    """Returns (current user message, parsed system context) from the first user content."""
+    for content in contents:
+        if content.role != "user":
+            continue
+        texts = [part.text for part in content.parts or [] if part.text]
+        if not texts:
+            continue
+        context: dict[str, Any] = {}
+        if texts[0].startswith(CONTEXT_HEADER):
+            context = json.loads(texts[0][len(CONTEXT_HEADER):])
+        return texts[-1], context
+    return "", {}
+
+
+def _last_function_response(contents: list[types.Content]) -> tuple[str | None, dict[str, Any] | None]:
+    for content in reversed(contents):
+        for part in reversed(content.parts or []):
+            if part.function_response:
+                return part.function_response.name, part.function_response.response
+    return None, None
+
+
+def _call(name: str, args: dict[str, Any]) -> types.Part:
+    return types.Part(function_call=types.FunctionCall(id=f"mock-{uuid.uuid4().hex[:12]}", name=name, args=args))
+
+
+def _final(response_type: str, message: str, exact: list[int] | None = None,
+           alternative: list[int] | None = None, referenced: list[int] | None = None) -> types.Part:
+    return _call(FINAL_ANSWER_TOOL, {
+        "response_type": response_type,
+        "message": f"{MOCK_LABEL}\n{message}" if response_type != "clarification" else message,
+        "exact_variant_ids": exact or [],
+        "alternative_variant_ids": alternative or [],
+        "referenced_variant_ids": referenced or [],
+    })

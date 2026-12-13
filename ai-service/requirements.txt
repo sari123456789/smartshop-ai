@@ -1,0 +1,8 @@
+# Phase 3 runtime dependencies (MCP client pins are shared with requirements-mcp.txt).
+-r requirements-mcp.txt
+google-adk==2.16.1
+google-genai==3.9.0
+fastapi==0.167.0
+uvicorn==0.56.0
+pydantic==2.14.4
+python-dotenv==1.2.4

@@ -1,0 +1,50 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { product } from '../../../testing/fixtures';
+import { ProductCardComponent } from './product-card.component';
+
+function render(inputs: Record<string, unknown>): ComponentFixture<ProductCardComponent> {
+  const fixture = TestBed.createComponent(ProductCardComponent);
+  for (const [name, value] of Object.entries(inputs)) {
+    fixture.componentRef.setInput(name, value);
+  }
+  fixture.detectChanges();
+  return fixture;
+}
+
+describe('ProductCardComponent', () => {
+  it('renders the product facts returned by the API', () => {
+    const element: HTMLElement = render({ product: product({ price: 249.5, availability: 'low_stock' }) }).nativeElement;
+    expect(element.textContent).toContain('Cedar High Top');
+    expect(element.textContent).toContain('לבן');
+    expect(element.textContent).toContain('38');
+    expect(element.textContent).toContain('₪249.5');
+    expect(element.textContent).toContain('מלאי מוגבל');
+    expect(element.querySelector('.badge.alt')).toBeNull();
+    expect(element.querySelector('.actions')).toBeNull();
+  });
+
+  it('labels alternatives and shows the server-provided difference', () => {
+    const element: HTMLElement = render({ product: product({ difference: 'מחיר גבוה ב-₪19 מהתקציב' }), alternative: true }).nativeElement;
+    expect(element.querySelector('.badge.alt')?.textContent).toContain('חלופה');
+    expect(element.querySelector('.difference')?.textContent).toContain('מחיר גבוה ב-₪19 מהתקציב');
+  });
+
+  it('emits position-based actions and disables them while busy', () => {
+    const fixture = render({ product: product({ position: 3 }), actionable: true });
+    const emitted: number[] = [];
+    fixture.componentInstance.details.subscribe((position) => emitted.push(position));
+    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    buttons[0].click();
+    expect(emitted).toEqual([3]);
+
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    expect(buttons[0].disabled).toBe(true);
+  });
+
+  it('renders text as plain text, not HTML', () => {
+    const element: HTMLElement = render({ product: product({ name: '<img src=x onerror=alert(1)>' }) }).nativeElement;
+    expect(element.querySelector('img')).toBeNull();
+    expect(element.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+});

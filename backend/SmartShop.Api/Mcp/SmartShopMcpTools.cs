@@ -1,0 +1,92 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using System.Data.Common;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using SmartShop.Api.Agent;
+
+namespace SmartShop.Api.Mcp;
+
+/// <summary>
+/// Session-aware agent tools. The AgentRun is identified by a transport header set by the AI service,
+/// never by a tool argument, so the model cannot choose or invent it. A RunId is not service
+/// authentication: this endpoint is mapped only in Development on loopback.
+/// </summary>
+[McpServerToolType]
+public sealed class SmartShopMcpTools
+{
+    public const string RunIdHeader = "X-SmartShop-Run-Id";
+
+    [McpServerTool(Name = "search_products", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Applies validated filter changes to the current conversation's working filters, then searches active, in-stock variants matching ALL resulting filters. Fields you do not mention keep their current values. Returns a flat list of matching variants.")]
+    public static Task<AgentSearchResult> SearchProductsAsync(
+        AgentToolService tools,
+        IHttpContextAccessor http,
+        CancellationToken cancellationToken,
+        [Description("Filter changes derived from the CURRENT user message only. Omit or pass [] to search with the current filters unchanged.")] FilterChange[]? changes = null,
+        [Description("Maximum number of variants to return, 1-10. Defaults to 10.")] int limit = AgentToolService.MaxResults) =>
+        ExecuteAsync(() => tools.SearchAsync(GetRunId(http), changes, limit, cancellationToken));
+
+    [McpServerTool(Name = "get_product_details", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Returns current details of a product the user was shown in the previous answer, addressed by its 1-based position in that list.")]
+    public static Task<AgentPositionResult> GetProductDetailsAsync(
+        AgentToolService tools,
+        IHttpContextAccessor http,
+        [Description("1-based position in the previously shown result list.")] int position,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(() => tools.GetDetailsAsync(GetRunId(http), ValidatePosition(position), cancellationToken));
+
+    [McpServerTool(Name = "check_availability", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Returns current stock and price of a previously shown product, addressed by its 1-based position. Never reserves stock.")]
+    public static Task<AgentAvailabilityResult> CheckAvailabilityAsync(
+        AgentToolService tools,
+        IHttpContextAccessor http,
+        [Description("1-based position in the previously shown result list.")] int position,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(() => tools.CheckAvailabilityAsync(GetRunId(http), ValidatePosition(position), cancellationToken));
+
+    [McpServerTool(Name = "find_alternatives", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
+    [Description("Finds alternatives to the current approved filters by relaxing exactly one constraint: 'price' (at most 10% above maxPrice) or 'color'. Never changes the approved filters.")]
+    public static Task<AgentAlternativesResult> FindAlternativesAsync(
+        AgentToolService tools,
+        IHttpContextAccessor http,
+        [Description("Exactly one constraint to relax: 'price' or 'color'.")] string relaxationType,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(() => tools.FindAlternativesAsync(GetRunId(http), relaxationType, cancellationToken));
+
+    private static Guid GetRunId(IHttpContextAccessor http)
+    {
+        var header = http.HttpContext?.Request.Headers[RunIdHeader].ToString();
+        if (!Guid.TryParse(header, out var runId))
+        {
+            throw new AgentRunNotAuthorizedException();
+        }
+        return runId;
+    }
+
+    private static int ValidatePosition(int position) =>
+        position is >= 1 and <= AgentToolService.MaxResults * 2
+            ? position
+            : throw new ValidationException("position must be a positive 1-based index of a previously shown result.");
+
+    private static async Task<T> ExecuteAsync<T>(Func<Task<T>> operation)
+    {
+        try
+        {
+            return await operation();
+        }
+        catch (ValidationException exception)
+        {
+            throw new McpProtocolException(exception.Message, McpErrorCode.InvalidParams);
+        }
+        catch (AgentRunNotAuthorizedException exception)
+        {
+            throw new McpException(exception.Message);
+        }
+        catch (DbException)
+        {
+            throw new McpException("Catalog database is unavailable.");
+        }
+    }
+}

@@ -1,0 +1,7 @@
+# Allowlist: application code and pinned requirements only.
+*
+!app/
+!requirements.txt
+!requirements-mcp.txt
+**/__pycache__/
+**/*.pyc
