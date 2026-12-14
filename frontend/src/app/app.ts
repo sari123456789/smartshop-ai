@@ -1,19 +1,16 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
-import { ChatInputComponent } from './components/chat-input/chat-input.component';
-import { FilterChipsComponent } from './components/filter-chips/filter-chips.component';
-import { MessageListComponent } from './components/message-list/message-list.component';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ChatStore } from './state/chat.store';
 
-export const SUGGESTED_QUERIES = [
-  'אני מחפשת נעליים לבנות במידה 38 עד 300 שקל',
-  'נעליים נוחות להליכה במידה 38 עד 300 שקל',
-  'חצאית אלגנטית לעבודה',
-  'מעיל לחורף לנשים',
-];
+export { SUGGESTED_QUERIES } from './pages/chat-page.component';
 
+/**
+ * מעטפת האפליקציה: כותרת, ניווט בין הצ'אט לקטלוג, ו-router-outlet.
+ * ChatStore מאותחל כאן פעם אחת (ולא בעמוד הצ'אט), כך שהשיחה נשמרת בכל מעבר בין העמודים.
+ */
 @Component({
   selector: 'app-root',
-  imports: [ChatInputComponent, FilterChipsComponent, MessageListComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="shell">
@@ -22,6 +19,10 @@ export const SUGGESTED_QUERIES = [
           <h1>SmartShop AI</h1>
           <span class="subtitle">עוזר קניות חכם</span>
         </div>
+        <nav class="nav" aria-label="ניווט ראשי">
+          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">צ'אט</a>
+          <a routerLink="/catalog" routerLinkActive="active" ariaCurrentWhenActive="page">קטלוג</a>
+        </nav>
         @if (store.isMock()) {
           <span class="mock-badge" role="status" title="התשובות נוצרות על ידי מודל בדיקה דטרמיניסטי, לא על ידי Gemini">
             מצב בדיקה (Mock) – לא Gemini
@@ -32,44 +33,27 @@ export const SUGGESTED_QUERIES = [
         </button>
       </header>
 
-      <app-filter-chips [chips]="store.chips()" />
-
-      <main class="conversation" tabindex="-1">
-        @if (!store.hasConversation()) {
-          <section class="welcome">
-            <h2>במה אפשר לעזור?</h2>
-            <p>תארו מה אתם מחפשים: סוג מוצר, צבע, מידה, תקציב, ואפילו סגנון כמו "נוח להליכה" או "אלגנטי".</p>
-          </section>
-        }
-        <app-message-list [entries]="store.entries()" [busy]="store.loading()"
-                          (details)="store.requestDetails($event)" (availability)="store.requestAvailability($event)" />
-      </main>
-
-      <footer>
-        <app-chat-input [(text)]="store.draft" [busy]="store.loading()"
-                        [suggestions]="store.hasConversation() ? [] : suggestions"
-                        (send)="store.send($event)" />
-      </footer>
+      <router-outlet />
     </div>
   `,
   styles: `
-    .shell { display: grid; grid-template-rows: auto auto 1fr auto; height: 100dvh; max-width: 72rem; margin: 0 auto; background: var(--bg); }
+    .shell { display: grid; grid-template-rows: auto 1fr; height: 100dvh; max-width: 72rem; margin: 0 auto; background: var(--bg); }
+    .shell > :last-child { min-height: 0; }
     .topbar { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface); }
     .brand { display: flex; align-items: baseline; gap: .5rem; flex: 1; }
     h1 { margin: 0; font-size: 1.25rem; color: var(--accent); }
     .subtitle { color: var(--muted); font-size: .9rem; }
+    .nav { display: flex; gap: .25rem; }
+    .nav a { color: var(--text); text-decoration: none; padding: .35rem .8rem; border-radius: 8px; }
+    .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
     .mock-badge { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: .2rem .75rem; font-size: .8rem; font-weight: 700; }
     .new-chat { border: 1px solid var(--accent); color: var(--accent); background: transparent; border-radius: 8px; padding: .4rem .9rem; font: inherit; cursor: pointer; }
     .new-chat:disabled { opacity: .5; cursor: not-allowed; }
-    .conversation { overflow-y: auto; }
-    .welcome { padding: 2rem 1rem 0; text-align: center; color: var(--muted); }
-    .welcome h2 { color: var(--text); margin: 0 0 .5rem; }
     @media (max-width: 40rem) { .subtitle { display: none; } .topbar { flex-wrap: wrap; } }
   `,
 })
 export class App implements OnInit {
   readonly store = inject(ChatStore);
-  readonly suggestions = SUGGESTED_QUERIES;
 
   ngOnInit(): void {
     this.store.init();

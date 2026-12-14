@@ -17,6 +17,7 @@ ResponseType = Literal[
     "no_matches",
     "out_of_scope",
     "reset",
+    "conversational",
     "error",
 ]
 ErrorCode = Literal[
@@ -42,6 +43,10 @@ class FilterState(CamelModel):
     """Approved hard filters owned by C#. Read-only context for the model."""
 
     category: str | None = None
+    # היקף הקטגוריות (מקור האמת ב-C#): קבוצת סוגי מוצרים, או חיפוש מפורש בכל הקטלוג.
+    # category נשאר לתאימות ומתמלא רק כשיש קטגוריה אחת. ברירות המחדל שומרות על תאימות לבקשות מ-C# ישן.
+    categories: list[str] | None = None
+    all_categories: bool = False
     color: str | None = None
     size: str | None = None
     size_type: str | None = None
@@ -103,6 +108,8 @@ class RecommendationEvidence(CamelModel):
 
     variant_id: int
     quote: str = Field(max_length=200)
+    # איזו העדפה הציטוט אמור להוכיח (למשל "preference.feature"); None = פורמט ישן.
+    preference_key: str | None = Field(default=None, max_length=64)
 
 
 class ChatResponse(CamelModel):
@@ -119,6 +126,14 @@ class ChatResponse(CamelModel):
     error_code: ErrorCode | None = None
     tool_executions: list[ToolExecution] = Field(default_factory=list)
     model_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    # התאוששות ממזהים לא מורשים: None, "dropped" או "substituted". C# מציג אז Fallback במקום טקסט המודל.
+    ids_recovered: str | None = None
+    # מדידות זמן (ms) לאבחון: סך זמן המודל, סך זמן הכלים, וטעינת רשימת כלי ה-MCP.
+    model_ms: int = 0
+    tool_ms: int = 0
+    mcp_load_ms: int = 0
 
 
 class HealthResponse(CamelModel):

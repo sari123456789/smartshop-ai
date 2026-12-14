@@ -37,6 +37,10 @@ public sealed class SmartShopDbContext(DbContextOptions<SmartShopDbContext> opti
             entity.Property(session => session.PreferencesJson).HasColumnType("jsonb").IsRequired();
             entity.Property(session => session.LastResultsJson).HasColumnType("jsonb").IsRequired();
             entity.Property(session => session.PendingClarificationJson).HasColumnType("jsonb");
+            // שדות העימוד. ערך ברירת מחדל ב-DB ('[]') כדי ששורות קיימות, וגם שורות שגרסה v4 יוצרת
+            // (שלא מכירה את העמודה), יהיו תקינות. כך אפשר לחזור ל-v4 בלי להסיר את העמודות.
+            entity.Property(session => session.SearchKey).HasMaxLength(64);
+            entity.Property(session => session.ShownProductIdsJson).HasColumnType("jsonb").IsRequired().HasDefaultValueSql("'[]'::jsonb");
             entity.Property(session => session.Version).IsConcurrencyToken();
             entity.HasIndex(session => session.ExpiresAt);
         });

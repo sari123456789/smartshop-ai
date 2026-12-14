@@ -67,7 +67,7 @@ public static class VariantLookup
     }
 
     public static bool Matches(ProductCatalogDto product, ProductVariantDto variant, SearchFilters filters) =>
-        (filters.Category is null || product.CategorySlug == filters.Category)
+        filters.IncludesCategory(product.CategorySlug)
         && (filters.TargetAudience is null || CatalogVocabulary.AudienceIncludes(filters.TargetAudience, product.TargetAudience))
         && (filters.Color is null || variant.ColorSlug == filters.Color)
         && (filters.Size is null || variant.Size == filters.Size)
@@ -78,7 +78,7 @@ public static class VariantLookup
 
     public static SearchFilters ToFilters(CatalogSearchRequest request) => new()
     {
-        Category = request.Category,
+        Categories = (request.Categories ?? []).Append(request.Category).OfType<string>().ToArray(),
         Color = request.Color,
         Size = request.Size,
         SizeType = request.SizeType,

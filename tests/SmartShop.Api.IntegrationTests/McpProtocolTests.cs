@@ -72,7 +72,7 @@ public sealed class McpProtocolTests(CatalogDatabaseFixture fixture) : IClassFix
         var detailSchema = Assert.Single(tools, tool => tool.Name == "get_product_details").ProtocolTool.InputSchema;
         var alternativeProperties = Properties(tools, "find_alternatives");
 
-        Assert.Equal(["changes", "excludeShown", "limit"], searchProperties.Order());
+        Assert.Equal(["changes", "intent", "intentEvidence", "limit"], searchProperties.Order());
         Assert.Contains("position", detailSchema.GetProperty("required").EnumerateArray().Select(value => value.GetString()));
         Assert.DoesNotContain("variantId", detailSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name));
         // The model can neither pass replacement filters nor choose a run.

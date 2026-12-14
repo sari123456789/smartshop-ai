@@ -22,7 +22,8 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
     public const int SemanticCandidateLimit = 100;
     private const decimal MaxPriceRelaxation = 1.10m;
 
-    public Task<AgentSearchResult> SearchAsync(Guid runId, IReadOnlyList<FilterChange>? changes, int limit, CancellationToken cancellationToken, bool excludeShown = false)
+    public Task<AgentSearchResult> SearchAsync(Guid runId, IReadOnlyList<FilterChange>? changes, int limit, CancellationToken cancellationToken,
+        string? intent = null, string? intentEvidence = null)
     {
         if (limit is < 1 or > MaxProducts)
         {
@@ -32,13 +33,30 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
         return runs.UpdateAsync(runId, async (run, state, receipts) =>
         {
             var vocabulary = await CatalogVocabulary.LoadAsync(db, cancellationToken);
-            var patch = FilterPatcher.Apply(state, changes, run.UserMessage, vocabulary);
+            var patch = FilterPatcher.Apply(state, changes, run.UserMessage, vocabulary, intent, intentEvidence);
             if (!patch.IsValid)
             {
                 // Counts and catalog slugs only: error texts can echo model-proposed values derived from user words.
-                logger?.LogInformation("search_products {RunId}: rejected errors={ErrorCount} namedCategory={Named} filterCategory={Category}",
-                    runId, patch.Errors.Count, string.Join(",", FilterPatcher.NamedCategories(run.UserMessage, vocabulary)), state.Filters.Category ?? "(none)");
-                return new AgentSearchResult("rejected", state.FilterVersion, state.Filters, state.Preferences, patch.Errors, null, []);
+                // codes = קודי סיבה קבועים בלבד (evidence_missing, intent_not_supported...), intent = ערך מתוך רשימה סגורה או "invalid".
+                logger?.LogInformation("search_products {RunId}: rejected intent={Intent} errors={ErrorCount} codes={Codes} namedCategory={Named} filterCategory={Category}",
+                    runId, SearchIntents.Normalize(intent) ?? "invalid", patch.Errors.Count, string.Join(",", patch.ErrorCodes),
+                    string.Join(",", FilterPatcher.NamedCategories(run.UserMessage, vocabulary)), ScopeOf(state.Filters));
+                var unknownCategory = patch.ErrorCodes.Contains(SearchReasons.UnknownCategory);
+                return new AgentSearchResult("rejected", state.FilterVersion, state.Filters, state.Preferences, patch.Errors, null, [],
+                    Reason: unknownCategory ? SearchReasons.UnknownCategory : null,
+                    AvailableCategories: unknownCategory ? CategoryList(vocabulary) : null);
+            }
+
+            // אימות המצב המוצע *לפני* שינוי המצב הקיים: בלי קטגוריה אין חיפוש, ולכן גם אין מה לשמור.
+            // (באג שנמצא בפרודקשן: "אבטיח" נשמר כהעדפה לפני שהתברר שאין סוג מוצר, ונשמר בסוף התור.)
+            // החריג היחיד הוא איפוס מכוון - הוא כן משנה את המצב (לריק), כי זה בדיוק מה שהלקוחה ביקשה.
+            // התנאי הוא "אין סוג מוצר", לא "כל המסננים ריקים": "משהו שחור" (צבע בלי קטגוריה) לא מחפש בכל הקטלוג.
+            if (!patch.Filters.HasScope && !patch.ResetApplied)
+            {
+                logger?.LogInformation("search_products {RunId}: not_run reason=missing_category intent={Intent} preferences={PreferenceCount}",
+                    runId, patch.Intent, patch.Preferences.Count);
+                return new AgentSearchResult("needs_clarification", state.FilterVersion, state.Filters, state.Preferences, [], null, [],
+                    Intent: patch.Intent, Reason: SearchReasons.MissingCategory, AvailableCategories: CategoryList(vocabulary));
             }
 
             state.Filters = patch.Filters;
@@ -48,14 +66,23 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
             {
                 state.FilterVersion++;
             }
-            if (state.Filters.IsEmpty)
+            // מפתח החיפוש: טביעת אצבע של מסננים+העדפות. שינוי אמיתי (או חיפוש חדש) = מפתח חדש = היסטוריית עימוד ריקה.
+            // ב-new_search/browse_all/reset ההיסטוריה מתאפסת גם אם יצא אותו מפתח - הלקוחה ביקשה להתחיל מההתחלה.
+            var searchKey = SearchKeys.For(state.Filters, state.Preferences);
+            var restarts = patch.Intent is SearchIntents.NewSearch or SearchIntents.BrowseAll or SearchIntents.Reset;
+            if (!state.Filters.HasScope)
             {
+                // כאן מגיעים רק אחרי איפוס מכוון: המצב אופס, ואין עדיין מה לחפש.
                 return new AgentSearchResult("needs_clarification", state.FilterVersion, state.Filters, state.Preferences, [], null, [],
-                    DroppedFilters: patch.DroppedFields);
+                    DroppedFilters: patch.DroppedFields, Intent: patch.Intent, Reason: SearchReasons.ResetApplied);
             }
 
             // 1-2: every hard filter in PostgreSQL first; 3-4: rank only those candidates; 5: one page of distinct products.
+            // מדידות זמן לאבחון (ms): שאילתת הקטלוג, הדירוג (כולל Embedding) ו-Embedding בנפרד. נרשמות בשורת הלוג בלבד.
+            var catalogStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             var candidates = await catalog.SearchAsync(state.Filters.ToSearchRequest(SemanticCandidateLimit), cancellationToken);
+            var catalogMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(catalogStarted).TotalMilliseconds;
+            var rankingStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             RankingResult ranking;
             if (state.Preferences.Count == 0)
             {
@@ -72,14 +99,25 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
                 {
                     // Reported explicitly; never replaced by an unranked or mock result.
                     return new AgentSearchResult("embedding_unavailable", state.FilterVersion, state.Filters, state.Preferences, [], null, [],
-                        "embedding_unavailable", candidates.Count, [], DroppedFilters: patch.DroppedFields);
+                        "embedding_unavailable", candidates.Count, [], DroppedFilters: patch.DroppedFields, Intent: patch.Intent);
                 }
             }
 
-            // "Show more": the products already shown in this conversation are known to C#, not to the model.
-            var shown = excludeShown ? state.PreviousResults.Select(item => item.ProductId).ToHashSet() : [];
-            var remaining = ranking.Products.Where(ranked => !shown.Contains(ranked.Product.Id)).ToArray();
-            var page = remaining.Take(limit).Select(ToProductItem).ToArray();
+            var rankingMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(rankingStarted).TotalMilliseconds;
+            // עימוד: רק ב-intent=more, ורק אם זה אותו חיפוש (אותו SearchKey) - מחריגים את כל המוצרים שהוצגו בפועל
+            // בחיפוש הזה (ShownProductIds נשמר ב-Sessions ומתעדכן רק אחרי אימות סופי). בכל כוונה אחרת לא מחריגים כלום.
+            var sameSearch = !restarts && state.SearchKey == searchKey;
+            // תאימות לסשן מ-v4 (SearchKey=null, אין היסטוריה): "עוד" מחריג לפחות את התוצאות האחרונות שהוצגו.
+            var history = state.SearchKey is null && state.ShownProductIds.Count == 0
+                ? state.PreviousResults.Select(item => item.ProductId)
+                : state.ShownProductIds;
+            var shown = patch.Intent == SearchIntents.More && (sameSearch || state.SearchKey is null) ? history.ToHashSet() : [];
+            var totalMatches = await catalog.CountAsync(state.Filters.ToSearchRequest(SemanticCandidateLimit), cancellationToken);
+            // כמה קטגוריות: סדר שזור (round-robin) לפי קטגוריה, כך שכל קטגוריה עם התאמות מקבלת ייצוג בעמוד,
+            // בלי לשנות את הסדר בתוך כל קטגוריה. הסדר דטרמיניסטי, ולכן העימוד (החרגת מה שהוצג) נשאר ללא כפילויות.
+            var ordered = state.Filters.AllCategories || state.Filters.Categories is { Count: > 1 } ? Interleave(ranking.Products) : ranking.Products;
+            var remaining = ordered.Where(ranked => !shown.Contains(ranked.Product.Id)).ToArray();
+            var page = remaining.Take(limit).Select(ranked => ToProductItem(ranked, state.Preferences)).ToArray();
             var variantIds = page.SelectMany(item => item.Variants.Select(variant => variant.VariantId)).ToArray();
             var receipt = new ToolReceipt
             {
@@ -91,18 +129,48 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
                 Preferences = new Dictionary<string, string>(state.Preferences),
                 Ranking = ranking.Status,
                 VariantIds = variantIds,
-                ProductIds = page.Select(item => item.ProductId).ToArray()
+                ProductIds = page.Select(item => item.ProductId).ToArray(),
+                Intent = patch.Intent,
+                SearchKey = searchKey,
+                ExcludedCount = shown.Count,
+                TotalMatches = totalMatches,
+                ExpectedMatches = page.Where(item => item.ExpectedMatch is not null).ToDictionary(item => item.ProductId, item => item.ExpectedMatch!)
             };
             receipts.Add(receipt);
             // Diagnostics without user content: catalog slugs, field names and counts only.
             logger?.LogInformation(
-                "search_products {RunId}: category={Category} fields={Fields} preferences={PreferenceCount} dropped={Dropped} ranking={Ranking} candidates={Candidates} returned={Returned}",
-                runId, state.Filters.Category ?? "(none)", string.Join(",", ActiveFields(state.Filters)), state.Preferences.Count,
-                string.Join(",", patch.DroppedFields), ranking.Status, ranking.Products.Count, page.Length);
+                "search_products {RunId}: intent={Intent} category={Category} fields={Fields} preferences={PreferenceCount} dropped={Dropped} ranking={Ranking} candidates={Candidates} total={Total} excluded={Excluded} returned={Returned} catalogMs={CatalogMs} rankingMs={RankingMs} embeddingMs={EmbeddingMs}",
+                runId, patch.Intent, ScopeOf(state.Filters), string.Join(",", ActiveFields(state.Filters)), state.Preferences.Count,
+                string.Join(",", patch.DroppedFields), ranking.Status, ranking.Products.Count, totalMatches, shown.Count, page.Length,
+                catalogMs, rankingMs, ranking.EmbeddingMs);
             return new AgentSearchResult("ok", state.FilterVersion, state.Filters, state.Preferences, [], receipt.ReceiptId, page,
                 ranking.Status, ranking.Products.Count, ranking.MissingEmbeddingProductIds,
-                shown.Count, page.Length < remaining.Length, patch.DroppedFields);
+                shown.Count, page.Length < remaining.Length, patch.DroppedFields, patch.Intent, totalMatches, shown.Count + page.Length,
+                // סיבה מובנית כשהעמוד ריק: מיצוי עימוד (כבר הוצג הכול) שונה מ"אין התאמות" בכלל.
+                page.Length > 0 ? null : shown.Count > 0 ? SearchReasons.NoMoreResults : SearchReasons.NoMatches);
         }, cancellationToken);
+    }
+
+    // "slug (שם בעברית)" לכל קטגוריה בטבלת Categories - לא רשימה ידנית.
+    private static IReadOnlyList<string> CategoryList(CatalogVocabulary vocabulary) =>
+        vocabulary.Categories.Order(StringComparer.Ordinal)
+            .Select(slug => vocabulary.CategoryNames?.TryGetValue(slug, out var name) == true ? $"{slug} ({name})" : slug)
+            .ToArray();
+
+    // היקף הקטגוריות ללוג: slugs מהקטלוג בלבד.
+    private static string ScopeOf(SearchFilters filters) =>
+        filters.AllCategories ? "(all)" : filters.Categories is { } categories ? string.Join("+", categories) : "(none)";
+
+    /// <summary>שזירה לפי קטגוריה: הראשון מכל קטגוריה, אחר כך השני מכל אחת, וכן הלאה - לפי סדר ההופעה הראשונה.</summary>
+    private static IReadOnlyList<RankedProduct> Interleave(IReadOnlyList<RankedProduct> products)
+    {
+        var groups = products.GroupBy(ranked => ranked.Product.CategorySlug).Select(group => group.ToArray()).ToArray();
+        var result = new List<RankedProduct>(products.Count);
+        for (var round = 0; result.Count < products.Count; round++)
+        {
+            result.AddRange(groups.Where(group => round < group.Length).Select(group => group[round]));
+        }
+        return result;
     }
 
     private static IEnumerable<string> ActiveFields(SearchFilters filters)
@@ -116,11 +184,26 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
         if (filters.MaxPrice is not null) yield return "maxPrice";
     }
 
+    private static AgentProductItem ToProductItem(RankedProduct ranked, IReadOnlyDictionary<string, string> preferences)
+    {
+        // העובדות לניסוח: לכל העדפה - האם הטקסט של המוצר תומך בה (אותה בדיקה שהולידטור יריץ על הציטוט).
+        var supported = preferences.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value)
+            .Where(value => PreferenceEvidence.IsSupported(ranked.Product.Description, ranked.Product.Tags, value)).ToArray();
+        var unsupported = preferences.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Value).Except(supported).ToArray();
+        return ToProductItem(ranked) with
+        {
+            SupportedPreferences = preferences.Count == 0 ? null : supported,
+            UnsupportedPreferences = preferences.Count == 0 ? null : unsupported,
+            ExpectedMatch = PreferenceEvidence.Grade(supported.Length, preferences.Count)
+        };
+    }
+
     private static AgentProductItem ToProductItem(RankedProduct ranked) => new(
         ranked.Product.Id, ranked.Product.Name, ranked.Product.CategorySlug, ranked.Product.TargetAudience,
         ranked.Product.Description, ranked.Product.Tags, ranked.Score, ranked.SemanticScore, ranked.LexicalScore,
         ranked.Product.Variants.Select(variant => new AgentVariantOption(
-            variant.Id, variant.ColorSlug, variant.ColorNameHe, variant.Size, variant.SizeType, variant.Price, variant.StockQuantity)).ToArray());
+            variant.Id, variant.ColorSlug, variant.ColorNameHe, variant.Size, variant.SizeType, variant.Price, variant.StockQuantity,
+            StockLevels.Of(variant.StockQuantity))).ToArray());
 
     public Task<AgentAlternativesResult> FindAlternativesAsync(Guid runId, string relaxationType, CancellationToken cancellationToken)
     {
@@ -135,9 +218,10 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
             var filters = state.Filters;
             // Same guard as search: alternatives must never come from a category other than the one just named.
             var named = FilterPatcher.NamedCategories(run.UserMessage, await CatalogVocabulary.LoadAsync(db, cancellationToken));
-            if (named.Count == 1 && filters.Category != named[0])
+            var outside = named.Where(slug => !filters.HasScope || !filters.IncludesCategory(slug)).ToArray();
+            if (outside.Length > 0)
             {
-                throw new ValidationException($"The current message names the category '{named[0]}'. Run search_products with category '{named[0]}' first.");
+                throw new ValidationException($"The current message names {string.Join(", ", outside.Select(slug => $"'{slug}'"))}. Run search_products with those categories first.");
             }
             if (relaxation == "price" && !filters.MaxPrice.HasValue)
             {
@@ -197,7 +281,8 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
             var details = await VariantLookup.FindAsync(db, reference.VariantId, cancellationToken);
             var receipt = AddPositionReceipt(receipts, ReceiptTool.Availability, state, reference.VariantId);
             var status = details.Status == VariantStatus.Found ? "available" : details.Status;
-            return new AgentAvailabilityResult(status, position, receipt.ReceiptId, reference.VariantId, details.Variant?.StockQuantity, details.Variant?.Price);
+            return new AgentAvailabilityResult(status, position, receipt.ReceiptId, reference.VariantId, details.Variant?.StockQuantity, details.Variant?.Price,
+                details.Variant is null ? null : StockLevels.Of(details.Variant.StockQuantity));
         }, cancellationToken);
 
     /// <summary>Relaxes exactly one constraint (price up to +10%, or color). Unchanged from Phase 2.</summary>
@@ -263,6 +348,7 @@ public sealed class AgentToolService(SmartShopDbContext db, ICatalogService cata
         new()
         {
             Category = filters.Category,
+            Categories = filters.Categories,
             Color = color,
             Size = filters.Size,
             SizeType = filters.SizeType,

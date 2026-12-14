@@ -65,7 +65,8 @@ def call(name: str, args: dict[str, Any]) -> types.Part:
 
 
 def final(response_type: str, exact: list[int] | None = None, alternative: list[int] | None = None,
-          referenced: list[int] | None = None, evidence: list[str] | None = None) -> types.Part:
+          referenced: list[int] | None = None, evidence: list[str] | None = None,
+          evidence_variant_ids: list[int] | None = None, evidence_preferences: list[str] | None = None) -> types.Part:
     return call(FINAL_ANSWER_TOOL, {
         "response_type": response_type,
         "message": "תשובת בדיקה",
@@ -73,6 +74,8 @@ def final(response_type: str, exact: list[int] | None = None, alternative: list[
         "alternative_variant_ids": alternative or [],
         "referenced_variant_ids": referenced or [],
         "evidence_quotes": evidence or [],
+        "evidence_variant_ids": evidence_variant_ids or [],
+        "evidence_preferences": evidence_preferences or [],
     })
 
 

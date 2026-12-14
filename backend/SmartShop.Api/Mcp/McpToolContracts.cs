@@ -53,7 +53,9 @@ public sealed record AgentVariantOption(
     string Size,
     string SizeType,
     decimal Price,
-    int StockQuantity);
+    int StockQuantity,
+    // אותה תווית מלאי שמוצגת בכרטיס (StockLevels): in_stock / low_stock (1-3 יחידות) / out_of_stock.
+    string? Availability = null);
 
 public sealed record AgentProductItem(
     int ProductId,
@@ -67,7 +69,12 @@ public sealed record AgentProductItem(
     double? RelevanceScore,
     double? SemanticScore,
     double? LexicalScore,
-    IReadOnlyList<AgentVariantOption> Variants);
+    IReadOnlyList<AgentVariantOption> Variants,
+    // עובדות מאומתות לניסוח (מחושבות ב-C# באותה לוגיקה של האימות הסופי, PreferenceEvidence):
+    // אילו העדפות הטקסט של המוצר תומך בהן ואילו לא, ודרגת ההתאמה הצפויה (matched/partial/unverified; null בלי העדפות).
+    IReadOnlyList<string>? SupportedPreferences = null,
+    IReadOnlyList<string>? UnsupportedPreferences = null,
+    string? ExpectedMatch = null);
 
 public sealed record AgentSearchResult(
     string Status,
@@ -80,11 +87,26 @@ public sealed record AgentSearchResult(
     string Ranking = "none",
     int CandidateCount = 0,
     IReadOnlyList<int>? MissingEmbeddingProductIds = null,
-    // Products excluded because they were already shown ("show more").
+    // Products excluded because they were already shown in this search (intent "more").
     int ExcludedShown = 0,
     bool HasMore = false,
     // Filters and preferences removed by this call because they no longer apply (e.g. after a category change).
-    IReadOnlyList<string>? DroppedFilters = null);
+    IReadOnlyList<string>? DroppedFilters = null,
+    // הכוונה שבוצעה בפועל אחרי האכיפה ב-C# (יכולה להיות שונה ממה שהמודל שלח, למשל reset מפורש).
+    string Intent = "refine",
+    // מספר המוצרים התואמים למסננים הקשיחים (ספירת SQL אמיתית, לא CandidateCount שמוגבל ל-100).
+    int TotalMatches = 0,
+    // כמה מוצרים שונים יוצגו בחיפוש הזה עד וכולל העמוד הנוכחי (לעימוד ולניסוח; המספר עצמו מוצג בממשק).
+    int ShownIncludingThisPage = 0,
+    // סיבה מובנית כשהחיפוש לא בוצע או לא התקדם, כדי שהמודל יידע איך לענות:
+    //   missing_category  - אין סוג מוצר מהקטלוג בבקשה (למשל פריט שהחנות לא מוכרת, או "משהו יפה").
+    //   unknown_category  - המודל ניסה סוג מוצר שאינו בקטלוג.
+    //   reset_applied     - איפוס מכוון; אין עדיין מה לחפש.
+    //   no_more_results   - intent=more וכל המוצרים כבר הוצגו (מיצוי עימוד, לא "אין התאמות").
+    //   no_matches        - חיפוש תקין שבוצע ואין מוצרים שעומדים בכל המסננים.
+    string? Reason = null,
+    // סוגי המוצרים שהחנות מוכרת (מטבלת Categories), כשהסיבה קשורה לקטגוריה.
+    IReadOnlyList<string>? AvailableCategories = null);
 
 public sealed record AgentAlternativeItem(AgentVariantItem Variant, AlternativeDifference Difference);
 
@@ -109,4 +131,6 @@ public sealed record AgentAvailabilityResult(
     string? ReceiptId,
     int? VariantId,
     int? StockQuantity,
-    decimal? Price);
+    decimal? Price,
+    // תווית המלאי כפי שהיא מוצגת ללקוחה, עם ההגדרה האמיתית (StockLevels).
+    string? Availability = null);

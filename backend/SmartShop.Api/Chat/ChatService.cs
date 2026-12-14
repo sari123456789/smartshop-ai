@@ -21,6 +21,7 @@ public sealed class ChatService(
 {
     private const string MockLabel = "[מצב בדיקה – מודל דטרמיניסטי] ";
 
+    //יוצרת שיחה חדשה ומחזירה את מזהה הסשן, אסימון הבעלות, ותאריך תפוגה.
     public async Task<CreateSessionResponse> CreateSessionAsync(CancellationToken cancellationToken)
     {
         var (token, hash) = SessionTokens.Create();
@@ -37,7 +38,7 @@ public sealed class ChatService(
         await db.SaveChangesAsync(cancellationToken);
         return new CreateSessionResponse(session.Id, token, session.ExpiresAt);
     }
-
+    //טוענת שיחה קיימת - מחזירה את מצב הסשן, מסננים, העדפות, תוצאות אחרונות, והיסטוריית הודעות. 
     public async Task<SessionStateResponse?> GetSessionAsync(Guid sessionId, string? token, CancellationToken cancellationToken)
     {
         var session = await FindOwnedSessionAsync(sessionId, token, cancellationToken);
@@ -62,9 +63,11 @@ public sealed class ChatService(
             session.ExpiresAt);
     }
 
+    // מנהלת שליחת הודעה וקבלת תשובה מהמודל, כולל אימות מול הקטלוג ועדכון הסשן. מחזירה את התשובה המלאה למשתמשת.
     public async Task<ChatResult> ChatAsync(ChatRequest request, string? token, CancellationToken cancellationToken)
     {
         var requestId = Guid.NewGuid().ToString("N");
+        var startedAt = time.GetTimestamp();
         var message = request.Message.Trim();
         var session = await FindOwnedSessionAsync(request.SessionId, token, cancellationToken);
         if (session is null)
@@ -85,7 +88,10 @@ public sealed class ChatService(
             Filters = filters,
             Preferences = AgentJson.Deserialize<Dictionary<string, string>>(session.PreferencesJson),
             ResetAuthorizedByUser = request.ResetSession,
-            PreviousResults = previousResults
+            PreviousResults = previousResults,
+            // היסטוריית העימוד של החיפוש הנוכחי (סשנים מ-v4: SearchKey=null ורשימה ריקה = אין היסטוריה).
+            SearchKey = session.SearchKey,
+            ShownProductIds = AgentJson.Deserialize<List<int>>(session.ShownProductIdsJson)
         };
         var run = await runs.CreateAsync(session.Id, session.Version, message, state, cancellationToken);
 
@@ -97,7 +103,9 @@ public sealed class ChatService(
             session.PendingClarificationJson is null ? null : AgentJson.Deserialize<PendingClarification>(session.PendingClarificationJson).Question));
 
         // No transaction or lock is held while the AI service (and Gemini) work.
+        var aiStarted = time.GetTimestamp();
         var aiResult = await ai.ChatAsync(aiRequest, cancellationToken);
+        var aiMs = (long)time.GetElapsedTime(aiStarted).TotalMilliseconds;
         if (!aiResult.IsSuccess)
         {
             await runs.MarkFailedAsync(run.RunId, CancellationToken.None);
@@ -110,13 +118,18 @@ public sealed class ChatService(
         ValidatedDecision validated;
         AgentRun completedRun;
         WorkingState finalState;
+        List<ToolReceipt> runReceipts;
+        long validateMs;
         try
         {
             db.ChangeTracker.Clear();
             completedRun = await runs.GetActiveAsync(run.RunId, session.Id, cancellationToken);
             finalState = AgentJson.Deserialize<WorkingState>(completedRun.WorkingStateJson);
-            var receipts = AgentJson.Deserialize<List<ToolReceipt>>(completedRun.ToolReceiptsJson);
-            validated = await validator.ValidateAsync(finalState, receipts, decision, cancellationToken);
+            runReceipts = AgentJson.Deserialize<List<ToolReceipt>>(completedRun.ToolReceiptsJson);
+            ApplyExplicitResetWithoutTool(finalState, runReceipts, decision, message, request.ResetSession, run.RunId);
+            var validateStarted = time.GetTimestamp();
+            validated = await validator.ValidateAsync(finalState, runReceipts, decision, cancellationToken, message);
+            validateMs = (long)time.GetElapsedTime(validateStarted).TotalMilliseconds;
         }
         catch (AgentRunNotAuthorizedException)
         {
@@ -130,8 +143,30 @@ public sealed class ChatService(
             return Error(502, requestId, session.Id, filters, "validation_failed", "לא ניתן היה לאמת את התשובה מול הקטלוג, ולכן היא לא הוצגה.", aiMode);
         }
 
+        // מדדי ניסוח: מקור הטקסט וקוד סיבה קבוע. לעולם לא הטקסט של המשתמשת או של המודל.
+        logger.LogInformation(
+            "Run {RunId} answered: type={ResponseType} messageSource={MessageSource} fallbackReason={FallbackReason} idsRecovered={IdsRecovered} products={Products} alternatives={Alternatives} modelCalls={ModelCalls} inputTokens={InputTokens} outputTokens={OutputTokens} durationMs={DurationMs} aiMs={AiMs} modelMs={ModelMs} toolMs={ToolMs} mcpLoadMs={McpLoadMs} validateMs={ValidateMs}",
+            run.RunId, validated.ResponseType, validated.MessageSource, validated.FallbackReason ?? "none", decision.IdsRecovered ?? "none",
+            validated.Products.Count, validated.Alternatives.Count,
+            decision.ModelCalls, decision.InputTokens, decision.OutputTokens, (long)time.GetElapsedTime(startedAt).TotalMilliseconds,
+            aiMs, decision.ModelMs, decision.ToolMs, decision.McpLoadMs, validateMs);
         var publicMessage = (aiMode == "mock" ? MockLabel : "") + validated.Message;
+        // מה נשמר כמצב החיפוש של השיחה: רק מצב שנבע מחיפוש שבוצע בפועל ושהתשובה הסופית נשענת עליו.
+        // מצב ביניים (חיפוש שרץ ואז תשובה conversational/out_of_scope/פרטי מוצר) לא נשמר - נשאר המצב הקודם.
+        if (!ShouldPersistSearchState(finalState, runReceipts, validated))
+        {
+            finalState.Filters = filters;
+            finalState.Preferences = state.Preferences;
+        }
+        else if (finalState.ResetApplied && validated.Page is null)
+        {
+            // איפוס שאושר בלי חיפוש אחריו: גם העימוד והתוצאות הקודמות מתאפסים, כדי ש"עוד" או "מוצר 2" לא יתייחסו לחיפוש הישן.
+            validated = validated with { Page = new SearchPage(null, [], Restart: true), NewResults = validated.NewResults ?? [] };
+        }
+        var commitStarted = time.GetTimestamp();
         var committedVersion = await CommitAsync(completedRun, finalState, validated, message, publicMessage, cancellationToken);
+        logger.LogInformation("Run {RunId} committed: ok={Committed} commitMs={CommitMs}", run.RunId, committedVersion is not null,
+            (long)time.GetElapsedTime(commitStarted).TotalMilliseconds);
         if (committedVersion is null)
         {
             await runs.MarkFailedAsync(run.RunId, CancellationToken.None);
@@ -142,8 +177,45 @@ public sealed class ChatService(
             requestId, session.Id, committedVersion, validated.ResponseType, publicMessage, finalState.Filters,
             validated.Products, validated.Alternatives,
             validated.ClarificationQuestion is null ? null : new ClarificationDto(validated.ClarificationQuestion),
-            null, aiMode, finalState.Preferences));
+            null, aiMode, finalState.Preferences, validated.Summary, validated.MessageSource));
     }
+
+    //מחזירה את תוצאות החיפוש האחרונות, מסננים, והעד
+    /// <summary>
+    /// איפוס בלי קריאה לכלי: אם הלקוחה ביקשה במפורש להתחיל מחדש (כפתור "שיחה חדשה" שמסמן ResetSession, או ביטוי איפוס
+    /// שנאמר בחיוב - IntentCues.IsReset, מודע לשלילה), והמודל לא הריץ חיפוש וענה reset / הבהרה / תשובה שיחתית -
+    /// C# מבצע את האיפוס בעצמו. (נמצא בפרודקשן: "בואי נתחיל חיפוש חדש" נענה בהבהרה, והמסננים הישנים נשארו.)
+    /// כשהמודל כן הריץ חיפוש, האיפוס כבר נאכף בתוך FilterPatcher, ואין צורך לגעת.
+    /// </summary>
+    private void ApplyExplicitResetWithoutTool(WorkingState state, IReadOnlyList<ToolReceipt> receipts, AiChatResponse decision,
+        string message, bool resetSession, Guid runId)
+    {
+        if (state.ResetApplied || receipts.Any(receipt => receipt.Tool == ReceiptTool.Search)
+            || decision.ResponseType is not (ResponseTypes.Reset or ResponseTypes.Clarification or ResponseTypes.Conversational)
+            || !(resetSession || IntentCues.IsReset(message)))
+        {
+            return;
+        }
+        state.Filters = new SearchFilters();
+        state.Preferences = [];
+        state.ResetApplied = true;
+        state.FilterVersion++;
+        logger.LogInformation("Run {RunId}: explicit reset applied without a tool call (responseType={ResponseType})", runId, decision.ResponseType);
+    }
+
+    /// <summary>
+    /// כלל השמירה של מצב החיפוש (מסננים והעדפות):
+    ///   - reset: נשמר (איפוס מכוון).
+    ///   - recommendations / alternatives / no_matches / clarification: נשמר רק אם בתור הזה רץ חיפוש תקין שהמצב הנוכחי
+    ///     הוא תוצאתו (קבלה עם אותו FilterVersion). כך חיפוש תקין ללא תוצאות שומר את המסננים, וחיפוש שנדחה או לא בוצע - לא.
+    ///   - כל השאר (conversational, out_of_scope, product_details, availability): לא נשמר - אלה לא בקשות לשנות את החיפוש.
+    /// </summary>
+    private static bool ShouldPersistSearchState(WorkingState state, IReadOnlyList<ToolReceipt> receipts, ValidatedDecision decision) =>
+        decision.ResponseType == ResponseTypes.Reset
+        // איפוס שאושר בתור (בכלי, או דטרמיניסטית לפי ההודעה) ואחריו שאלת "מה לחפש?" או תשובה שיחתית - האיפוס נשמר.
+        || (state.ResetApplied && decision.ResponseType is ResponseTypes.Clarification or ResponseTypes.Conversational)
+        || (decision.ResponseType is ResponseTypes.Recommendations or ResponseTypes.Alternatives or ResponseTypes.NoMatches or ResponseTypes.Clarification
+            && receipts.Any(receipt => receipt.Tool == ReceiptTool.Search && receipt.FilterVersion == state.FilterVersion));
 
     /// <summary>Commits the turn atomically, only if the session is still at the version the run started from.</summary>
     private async Task<int?> CommitAsync(AgentRun run, WorkingState state, ValidatedDecision decision, string userMessage, string assistantMessage, CancellationToken cancellationToken)
@@ -164,6 +236,13 @@ public sealed class ChatService(
         if (decision.NewResults is not null)
         {
             session.LastResultsJson = AgentJson.Serialize(decision.NewResults);
+        }
+        if (decision.Page is not null)
+        {
+            // מתעדכן רק כאן - אחרי אימות מלא, ובאותה טרנזקציה עם בדיקת ה-Version. תור שנכשל לא מגיע לכאן.
+            // מחושב מול המצב שה-Run של הסשן הזה נטען ממנו (state), כך שהיסטוריה של סשן אחר לא מתערבבת.
+            session.ShownProductIdsJson = AgentJson.Serialize(decision.Page.Merge(state.SearchKey, state.ShownProductIds));
+            session.SearchKey = decision.Page.SearchKey;
         }
         session.PendingClarificationJson = decision.ClarificationQuestion is null
             ? null

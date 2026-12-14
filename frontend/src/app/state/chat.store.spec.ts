@@ -44,6 +44,17 @@ describe('ChatStore', () => {
     expect(store.entries()[1].actionable).toBe(true);
   });
 
+  it('keeps the pagination summary and asks for more through the normal chat flow', () => {
+    store.send('נעליים');
+    createSession();
+    expectChat().flush(chatResponse({ resultSummary: { shown: 5, total: 12, hasMore: true }, messageSource: 'model' }));
+    expect(store.entries()[1].summary).toEqual({ shown: 5, total: 12, hasMore: true });
+
+    // "עוד" הוא הודעת שיחה רגילה - העימוד מנוהל ב-C#, לא בדפדפן.
+    expect(store.requestMore()).toBe(true);
+    expect(expectChat().request.body.message).toBe('תראה לי עוד');
+  });
+
   it('prevents duplicate submissions while a request is pending', () => {
     expect(store.send('ראשון')).toBe(true);
     expect(store.send('שני')).toBe(false);
@@ -70,6 +81,14 @@ describe('ChatStore', () => {
     expect(store.chips().filter((chip) => chip.kind === 'preference')).toEqual([
       { key: 'preference.feature', label: 'תכונה', value: 'נוחות להליכה', kind: 'preference' },
     ]);
+  });
+
+  it('shows several categories or the whole catalog as one category chip', () => {
+    store.filters.set({ ...EMPTY_FILTERS, categories: ['coats', 'shoes'] });
+    expect(store.chips().find((chip) => chip.key === 'category')).toMatchObject({ label: 'קטגוריות', value: 'coats, shoes' });
+
+    store.filters.set({ ...EMPTY_FILTERS, allCategories: true, color: 'black' });
+    expect(store.chips().find((chip) => chip.key === 'category')?.value).toBe('כל הקטלוג');
   });
 
   it('labels chips with catalog names when lookups are available', () => {

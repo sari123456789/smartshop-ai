@@ -24,7 +24,8 @@ describe('ProductCardComponent', () => {
   });
 
   it('distinguishes a verified preference match from a hard-filter-only result', () => {
-    const matched: HTMLElement = render({ product: product({ preferenceMatch: 'matched', matchReason: 'נוחות' }) }).nativeElement;
+    const matched: HTMLElement = render({ product: product({ preferenceMatch: 'matched', matchReason: 'נוחות',
+      evidence: [{ preference: 'נוחות', quote: 'נוחות' }], verifiedPreferences: ['נוחות'], unverifiedPreferences: [] }) }).nativeElement;
     expect(matched.querySelector('.match.matched')?.textContent).toContain('נוחות');
     expect(matched.querySelector('.match.unverified')).toBeNull();
 
@@ -32,8 +33,25 @@ describe('ProductCardComponent', () => {
     expect(unverified.querySelector('.match.unverified')?.textContent).toContain('אין בתיאור ראיה להעדפה');
     expect(unverified.querySelector('.match.matched')).toBeNull();
 
+    // חלקי: חלק מההעדפות אומתו - מוצג מה אומת ומה לא.
+    const partial: HTMLElement = render({ product: product({
+      preferenceMatch: 'partial', matchReason: 'נוחות', verifiedPreferences: ['נוחות'], unverifiedPreferences: ['קלות'],
+      evidence: [{ preference: 'נוחות', quote: 'סוליה נוחה' }] }) }).nativeElement;
+    expect(partial.querySelector('.match.partial')?.textContent).toContain('קלות: לא אומת');
+    expect(partial.querySelector('.match.partial')?.textContent).toContain('סוליה נוחה');
+    expect(partial.querySelector('.match.partial')?.textContent).toContain('נוחות');
+    expect(partial.querySelector('.match.matched')).toBeNull();
+
     const noPreference: HTMLElement = render({ product: product() }).nativeElement;
     expect(noPreference.querySelector('.match')).toBeNull();
+  });
+
+  it('shows other variants of the same product inside one card', () => {
+    const element: HTMLElement = render({ product: product({ otherOptions: [
+      { variantId: 9, color: 'שחור', size: '39', price: 279, availability: 'in_stock', difference: 'בצבע שחור במקום הצבע שביקשת' }] }),
+      alternative: true }).nativeElement;
+    expect(element.querySelector('.options')?.textContent).toContain('שחור');
+    expect(element.querySelectorAll('.options li')).toHaveLength(1);
   });
 
   it('labels alternatives and shows the server-provided difference', () => {

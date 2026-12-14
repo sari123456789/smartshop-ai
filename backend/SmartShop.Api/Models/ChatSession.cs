@@ -9,6 +9,12 @@ public sealed class ChatSession
     public string PreferencesJson { get; set; } = "{}";
     public string LastResultsJson { get; set; } = "[]";
     public string? PendingClarificationJson { get; set; }
+    // עימוד (Pagination) של החיפוש הנוכחי בשיחה:
+    // SearchKey - "טביעת אצבע" של המסננים וההעדפות שעליהם בוצע החיפוש (null = עוד לא הוצגו תוצאות חיפוש).
+    // ShownProductIdsJson - כל מזהי המוצרים שהוצגו ללקוחה בפועל באותו חיפוש, לאורך כל העמודים.
+    // שינוי אמיתי במסננים/בהעדפות משנה את המפתח, ולכן ההיסטוריה מתאפסת אוטומטית.
+    public string? SearchKey { get; set; }
+    public string ShownProductIdsJson { get; set; } = "[]";
     // Optimistic concurrency token, incremented on every committed turn.
     public int Version { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

@@ -26,8 +26,9 @@ public sealed class SmartShopMcpTools
         CancellationToken cancellationToken,
         [Description("Filter changes derived from the CURRENT user message only. Omit or pass [] to search with the current filters unchanged.")] FilterChange[]? changes = null,
         [Description("Maximum number of distinct products to return, 1-10. Defaults to 5.")] int limit = AgentToolService.DefaultProducts,
-        [Description("true when the user asks to see more / other results: products already shown in this conversation are skipped.")] bool excludeShown = false) =>
-        ExecuteAsync(() => tools.SearchAsync(GetRunId(http), changes, limit, cancellationToken, excludeShown));
+        [Description("What the user wants: refine (default: update/narrow the current search), new_search (start a new search, even in the same category), browse_all (\"all the <category>\", several categories, or \"the whole catalog\": only the category scope, clears narrowing filters and preferences), clear_preferences (remove all soft preferences, keep hard filters), more (next page of the same search, no changes), reset (clear all filters and preferences). To clear one field use refine with op clear.")] string? intent = null,
+        [Description("Required for every intent except refine: an exact quote from the current user message that expresses that intent.")] string? intentEvidence = null) =>
+        ExecuteAsync(() => tools.SearchAsync(GetRunId(http), changes, limit, cancellationToken, intent, intentEvidence));
 
     [McpServerTool(Name = "get_product_details", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Returns current details of a product the user was shown in the previous answer, addressed by its 1-based position in that list.")]

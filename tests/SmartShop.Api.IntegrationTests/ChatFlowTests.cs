@@ -20,7 +20,7 @@ namespace SmartShop.Api.IntegrationTests;
 /// AgentToolService the MCP tools use, bound to the RunId it received, then returns a provisional decision.
 /// These tests verify state, provenance and validation, not language understanding.
 /// </summary>
-public sealed class ChatFlowTests(CatalogDatabaseFixture fixture) : IClassFixture<CatalogDatabaseFixture>
+public sealed partial class ChatFlowTests(CatalogDatabaseFixture fixture) : IClassFixture<CatalogDatabaseFixture>
 {
     private const string InitialMessage = "אני מחפשת נעליים לבנות במידה 38 עד 300 שקל";
 
@@ -155,11 +155,12 @@ public sealed class ChatFlowTests(CatalogDatabaseFixture fixture) : IClassFixtur
         {
             var white = await tools.SearchAsync(request.RunId, InitialChanges, 10, default);
             Assert.NotEmpty(white.Results);
-            await tools.SearchAsync(request.RunId, [Set("color", "black", "שחורות")], 10, default);
+            // שינוי מסנן נוסף באותו תור (מידה אחרת) הופך את התוצאות הראשונות לישנות.
+            await tools.SearchAsync(request.RunId, [Set("size", "39", "במידה 39")], 10, default);
             return Decision(ResponseTypes.Recommendations, recommended: white.Results.SelectMany(item => item.Variants).Select(variant => variant.VariantId));
         };
 
-        var (status, _) = await app.ChatAsync(session, InitialMessage + " או שחורות");
+        var (status, _) = await app.ChatAsync(session, InitialMessage + " או במידה 39");
 
         Assert.Equal(HttpStatusCode.BadGateway, status);
         await AssertUncommittedAsync(app, session);

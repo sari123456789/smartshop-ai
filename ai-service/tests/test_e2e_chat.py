@@ -42,7 +42,11 @@ class Conversation:
 
 
 def filters(body: dict) -> dict:
-    return {key: value for key, value in body["appliedFilters"].items() if value is not None}
+    applied = body["appliedFilters"]
+    # categories / allCategories הם מקור האמת להיקף; category הוא שדה תאימות לקטגוריה יחידה - חייבים להסכים.
+    if applied.get("category"):
+        assert applied.get("categories") == [applied["category"]] and not applied.get("allCategories")
+    return {key: value for key, value in applied.items() if value is not None and key not in ("categories", "allCategories")}
 
 
 def test_initial_search_returns_verified_cards_and_mock_label() -> None:
@@ -184,3 +188,31 @@ def test_soft_preference_cards_are_labelled_by_verified_evidence() -> None:
     assert all(card["preferenceMatch"] == "matched" and card["matchReason"] for card in body["products"])
     assert all(card["preferenceMatch"] == "unverified" and not card["matchReason"] for card in body["alternatives"])
     assert "כל הדרישות" not in body["message"]
+
+
+def test_show_more_pages_through_the_search_without_repeats() -> None:
+    # עימוד מלא דרך כל השכבות: "עוד" (intent=more) לא חוזר על מוצר שכבר הוצג, וההודעה מציינת X מתוך Y.
+    chat = Conversation()
+    seen: list[int] = []
+    body = chat.ok("נעליים")
+    seen += [card["productId"] for card in body["products"] + body["alternatives"]]
+    # "X מתוך Y" הוא עובדה נפרדת לממשק, לא חלק מהטקסט השיחתי.
+    summary = body["resultSummary"]
+    assert summary["shown"] == len(seen) and summary["total"] >= summary["shown"]
+    assert body["messageSource"] == "model"
+    for _ in range(2):
+        body = chat.ok("תראה לי עוד")
+        page = [card["productId"] for card in body["products"] + body["alternatives"]]
+        if not page:
+            assert body["responseType"] == "no_matches" and body["resultSummary"]["hasMore"] is False
+            break
+        assert not set(page) & set(seen)
+        seen += page
+
+
+def test_thanks_gets_a_conversational_reply_and_keeps_the_results() -> None:
+    chat = Conversation()
+    chat.ok("נעליים")
+    body = chat.ok("תודה רבה!")
+    assert body["responseType"] == "conversational" and body["messageSource"] == "model"
+    assert body["products"] == [] and len(chat.state().json()["lastResults"]) > 0

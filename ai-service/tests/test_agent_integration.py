@@ -22,7 +22,8 @@ SEARCH = "אני מחפשת נעליים לבנות במידה 38 עד 300 שק�
 async def test_mock_agent_searches_real_catalog_through_authorized_run() -> None:
     status, response = await AgentService(make_settings()).chat(make_request(SEARCH, create_run(SEARCH)))
     assert status == 200
-    assert response.ai_mode == "mock" and response.message.startswith(MOCK_LABEL)
+    # המצב מסומן ב-ai_mode; התווית הגלויה למשתמשת מתווספת ב-C#, לא בטקסט של המודל.
+    assert response.ai_mode == "mock" and response.message and MOCK_LABEL not in response.message
     assert response.response_type == "recommendations" and response.recommended_variant_ids
     search = response.tool_executions[0]
     assert search.name == "search_products" and search.status == "ok"
@@ -55,7 +56,9 @@ async def test_unknown_run_id_is_rejected_by_the_backend() -> None:
     assert response.recommended_variant_ids == []
 
 
-async def test_invented_variant_id_is_rejected() -> None:
+async def test_invented_variant_id_is_never_shown() -> None:
+    # מזהה מומצא לא מוצג לעולם. כשיש אסמכתת חיפוש תקפה בתור, התשובה מתאוששת למוצרים מתוכה בלבד
+    # (C# מאמת אותם מחדש ומציג Fallback במקום טקסט המודל); בלי אסמכתה - הדחייה נשארת (ראו test_evidence).
     def planner(request):
         if not function_responses(request):
             return call("search_products", {"changes": [{"field": "category", "op": "set", "value": "shoes", "evidence": "נעליים"}]})
@@ -63,7 +66,8 @@ async def test_invented_variant_id_is_rejected() -> None:
 
     service = AgentService(make_settings(), model_factory=lambda: ScriptedLlm(planner=planner))
     status, response = await service.chat(make_request("נעליים", create_run("נעליים")))
-    assert status == 502 and response.error_code == "validation_failed"
+    assert status == 200 and response.ids_recovered == "substituted"
+    assert 999_999 not in response.recommended_variant_ids and response.recommended_variant_ids
 
 
 async def test_id_from_details_tool_is_not_a_recommendation() -> None:
@@ -187,3 +191,35 @@ async def test_repeating_the_category_mistake_is_bounded_and_shows_no_products()
     assert searches and all(item.get("status") == "rejected" for item in searches)
     assert len(response.tool_executions) <= settings.max_tool_calls
     assert response.recommended_variant_ids == [] and response.alternative_variant_ids == []
+
+
+async def test_small_talk_is_a_conversational_reply_without_tools() -> None:
+    # ברכה/תודה: המודל עונה בניסוח שיחתי בלי לקרוא לכלים ובלי מזהים.
+    status, response = await AgentService(make_settings()).chat(make_request("תודה רבה!", create_run("תודה רבה!")))
+    assert status == 200
+    assert response.response_type == "conversational" and response.message
+    assert not response.tool_executions and not response.recommended_variant_ids
+
+
+async def test_search_results_carry_verified_facts_for_wording() -> None:
+    # העובדות לניסוח מגיעות למודל בתוצאת הכלי (בתוך מחזור ה-ADK הקיים, בלי קריאה נוספת):
+    # דרגה צפויה והעדפות נתמכות/לא נתמכות לכל מוצר, totalMatches ומידע עימוד.
+    seen: list[dict] = []
+
+    def planner(request):
+        responses = function_responses(request)
+        if not responses:
+            return call("search_products", {"changes": [
+                {"field": "category", "op": "set", "value": "shoes", "evidence": "נעליים"},
+                {"field": "preference.feature", "op": "set", "value": "נוחות", "evidence": "נוחות"}], "limit": 10})
+        seen.append(structured(responses[-1][1]))
+        return final("clarification")
+
+    service = AgentService(make_settings(), model_factory=lambda: ScriptedLlm(planner=planner))
+    status, _ = await service.chat(make_request("נעליים נוחות", create_run("נעליים נוחות")))
+    assert status == 200
+    result = seen[0]
+    assert result["totalMatches"] >= len(result["results"]) and result["shownIncludingThisPage"] == len(result["results"])
+    classic = next(item for item in result["results"] if item["name"] == "Classic Comfort")
+    assert classic["expectedMatch"] == "matched" and classic["supportedPreferences"] == ["נוחות"]
+    assert any(item["expectedMatch"] == "unverified" and item["unsupportedPreferences"] == ["נוחות"] for item in result["results"])

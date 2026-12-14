@@ -1,268 +1,178 @@
-# SmartShop AI
+# SmartShop AI — עוזר קניות חכם בעברית
 
-A Hebrew conversational shopping assistant for a clothing and footwear store. Shoppers describe what they want in
-free text (“white shoes, size 38, up to 300 ₪”). The assistant asks a clarifying question when the request is
-ambiguous, remembers the filters you already gave, and returns only products that really exist in the catalog.
+עוזר קניות שיחתי לחנות אופנה. הלקוחה כותבת בעברית חופשית, למשל
+"אני מחפשת נעלי ספורט לבנות במידה 38 עד 300 ש״ח", והעוזר מציג רק מוצרים שקיימים בקטלוג,
+עם מחיר ומלאי אמיתיים. כשאין התאמה, הוא מציע חלופה או שואל שאלת הבהרה.
 
-**Live application:** https://smartshop-api-683791133859.me-west1.run.app
+- **אפליקציה בענן:** https://smartshop-api-683791133859.me-west1.run.app
+  (קטלוג המוצרים: `/catalog`)
+- **טכנולוגיות:** Angular 21 · ASP.NET Core (.NET 10) · Python (FastAPI + Google ADK) · Gemini ו-Embeddings
+  ב-Vertex AI · MCP · PostgreSQL · Google Cloud Run
 
-## The problem
+---
 
-Keyword search breaks on natural Hebrew. A plain LLM chatbot breaks in a different way: it can invent products,
-prices or stock. SmartShop AI lets the model understand the request. Every fact (products, variants, prices,
-stock) comes from the database through audited tool calls, and the backend validates every product the model
-mentions before the user sees it.
+## הבעיה
 
-## Architecture
+חיפוש לפי מילות מפתח לא מבין עברית טבעית: "משהו נוח להליכה, אבל בשחור". מנגד, צ'אטבוט LLM רגיל
+עלול להמציא מוצרים, מחירים או מלאי. בחנות זו טעות שפוגעת באמון הלקוחה.
+
+**המטרה:** שהמודל יבין את השפה וינסח את התשובה, אבל שכל עובדה (מוצר, מחיר, מידה, מלאי) תגיע
+ממסד הנתונים ותאומת בצד השרת לפני שהלקוחה רואה אותה.
+
+## ארכיטקטורה
 
 ```mermaid
 flowchart LR
-    U[Browser<br/>Angular RTL app] -->|HTTPS /api| API
-    subgraph CR1[Cloud Run: smartshop-api — public]
-        API[ASP.NET Core API<br/>+ static Angular build]
-        MCP[/MCP server /mcp/]
+    U[Angular] -->|/api| API
+    subgraph Cloud Run — ציבורי
+        API[ASP.NET Core API<br/>+ שרת MCP + Angular]
     end
-    subgraph CR2[Cloud Run: smartshop-ai — private]
-        AG[FastAPI + Google ADK<br/>one LlmAgent]
+    subgraph Cloud Run — פרטי
+        AG[Python FastAPI<br/>Google ADK Agent]
     end
-    API -->|POST /agent/chat<br/>Google ID token| AG
-    AG -->|Gemini via Vertex AI| G[(Vertex AI<br/>Gemini)]
-    AG -->|MCP tools + RunId<br/>Google ID token| MCP
-    MCP --> API
-    API -->|query embeddings| E[(Vertex AI<br/>text-multilingual-embedding-002)]
-    API --> DB[(Cloud SQL<br/>PostgreSQL)]
+    API -->|ID token| AG
+    AG -->|Gemini| V[(Vertex AI)]
+    AG -->|כלי MCP + ID token| API
+    API --> DB[(PostgreSQL / Cloud SQL)]
+    API -->|Embeddings| V
 ```
 
-| Component | Technology | Responsibility |
-|---|---|---|
-| Frontend | Angular 21 (standalone, zoneless, signals), RTL | Chat UI, product cards, session token in `sessionStorage` |
-| Backend | ASP.NET Core (.NET 10), EF Core, Npgsql | **Source of truth**: catalog, sessions, filter state, MCP tools, response validation, rate limiting |
-| AI service | Python 3.12, FastAPI, Google ADK 2.16, google-genai | One agent that plans tool calls and writes the Hebrew answer |
-| Model | Gemini (`gemini-3.5-flash-lite`) on Vertex AI | Language understanding only — never a source of product facts |
-| Semantic search | Vertex AI `text-multilingual-embedding-002` (768 dims) | Re-ranks catalog matches by meaning |
-| Database | PostgreSQL (Cloud SQL in production, Docker locally) | Catalog, sessions, messages, agent runs, embeddings |
-
-## How a chat turn works
-
-1. The browser sends `POST /api/chat` with the session token. C# loads the session (current filters, last
-   results, history) and creates a short-lived **AgentRun** (RunId, 3-minute lifetime).
-2. C# calls the private AI service with a Google-signed ID token.
-3. The ADK agent calls MCP tools on the C# server (`search_products`, `get_product_details`, …). Each MCP
-   request carries the RunId and the AI service's own ID token. C# runs the query and records a **receipt** for
-   every product it returned.
-4. Filter changes are sent as a **Filter Patch** (`set` / `clear` / `keep` / `reset`). Each change must quote
-   evidence from the current user message, so the model cannot silently drop or invent constraints.
-5. The agent finishes with `submit_final_answer`. C# accepts only products that appear in the run's receipts,
-   commits the new session state with optimistic concurrency (`Version`), and returns product cards.
-
-There is no silent fallback: if Gemini or MCP fails, the user gets a clear error, never a mock answer.
-
-## Data model
-
-| Table | Purpose |
+| רכיב | תפקיד |
 |---|---|
-| `Categories`, `Colors`, `Sizes` | Lookup tables (unique slugs / size triples) |
-| `Products` | 40 demo products (Hebrew descriptions, tags, target audience) |
-| `ProductVariants` | Color × size × price × stock, unique `SKU` |
-| `ProductEmbeddings` | One `real[]` vector per product + model ID + content hash |
-| `Sessions` | Hashed owner token, filters, preferences, last results, `Version` |
-| `Messages` | Conversation history |
-| `AgentRuns` | Per-turn authorization, working state, tool receipts, `Revision` |
+| **Angular** | ממשק צ'אט בעברית (RTL), כרטיסי מוצר ועמוד קטלוג עצמאי |
+| **C# (.NET 10)** | **מקור האמת:** קטלוג, מצב השיחה, כלי ה-MCP, אימות התשובה, הגבלת קצב |
+| **Python (ADK)** | סוכן יחיד שמחליט אילו כלים להפעיל ומנסח את התשובה |
+| **Gemini** (`gemini-3.5-flash-lite`) | הבנת שפה וניסוח בלבד. לעולם לא מקור לעובדות על מוצרים |
+| **Embeddings** (`text-multilingual-embedding-002`) | דירוג סמנטי של מוצרים שכבר עברו את המסננים |
+| **PostgreSQL** | קטלוג (40 מוצרים, 156 וריאנטים), סשנים, הודעות ו-Embeddings |
 
-## Search quality and grounded recommendations
+**כלי ה-MCP (ממומשים ב-C#):** `search_products`, `get_product_details`, `check_availability`,
+`find_alternatives`. הסוכן מסיים כל תור בכלי `submit_final_answer`.
 
-**Hard filters vs soft preferences.**
-- Hard filters (category, color, size, price, audience, stock) are applied in PostgreSQL and are guaranteed.
-- Soft preferences ("נוחות", "אלגנטי") only rank the products that already passed every hard filter.
+### מהלך של תור שיחה
+1. Angular שולח הודעה. C# טוען את מצב השיחה ופותח **AgentRun** קצר-מועד.
+2. C# קורא לשירות ה-AI הפרטי, עם Google ID token.
+3. הסוכן מפעיל כלי MCP ב-C#. כל כלי מחזיר נתונים ממסד הנתונים ורושם **אסמכתה (receipt)**.
+4. הסוכן מחזיר תשובה. C# מקבל רק מוצרים שמופיעים באסמכתאות של אותו תור, וקורא אותם מחדש
+   ממסד הנתונים.
+5. מצב השיחה נשמר רק אחרי אימות, עם בקרת מקביליות (optimistic concurrency).
 
-**Product-level retrieval.** `search_products` returns distinct products, 5 by default from up to 100 candidates.
-Each product comes with all of its variants that pass the filters, plus its description and tags. A product with
-many variants therefore cannot crowd out other products.
+---
 
-**Hybrid ranking.** The score is `0.4 × normalized cosine + 0.6 × lexical coverage` of the preference terms:
-- Lexical coverage uses light Hebrew prefix/suffix matching, with IDF over the candidate set.
-- Words under negation ("לא נוחות") do not count.
-- The weight was calibrated on a labelled set, not chosen by hand.
+## הרצה מקומית
 
-| Ranking (16 queries, real Vertex embeddings) | P@3 | R@3 |
-|---|---|---|
-| Cosine only (previous) | 0.524 | 0.917 |
-| Hybrid, any weight 0.1–0.7 | **0.595** (the maximum achievable on this set) | **1.000** |
-| Lexical only | 0.548 | 0.940 |
+### דרישות מוקדמות
+Docker · .NET SDK 10.0.405 · Node.js 24 · Python 3.12
 
-Details and a reproduction script are in [eval/README.md](eval/README.md). No absolute cosine threshold is used:
-a query for an attribute the catalog does not have scored in the same range as real matches.
+### מצב Mock (ללא חשבון Google Cloud)
+מודל דטרמיניסטי ו-Embeddings מדומים. כל המערכת עובדת (קטלוג, מסננים, אימות, עמוד הקטלוג),
+אבל בלי הבנת שפה אמיתית. התשובות מסומנות "מצב בדיקה".
 
-**Grounded recommendations.** For every product it recommends, the agent must quote text from that product's own
-catalog data. C# accepts a product as matching the preference only if the quote meets all three conditions:
-1. It appears, not under negation, in **that** product's description or tags.
-2. It covers **every** content term of the preference.
-3. It is not itself negated. "לא מתאים להליכה ממושכת" is rejected.
-
-Products that pass every hard filter but have no such evidence are shown as **alternatives**, labelled "meets the
-filters, no evidence for the preference". If no product has evidence, the reply says so explicitly. The message
-never claims "matches all requirements".
-
-**Conversation context.** Within one category, a message refines the search: unchanged fields stay. Changing the
-category starts a new search:
-- Only fields the user explicitly keeps ("באותו צבע") carry over, and the keep needs evidence from the message.
-- A size or audience that no active product of the new category uses is dropped and reported to the agent
-  (`droppedFilters`).
-- "Show more" skips the products already shown.
-- A reset still requires an explicit request.
-
-**Category integrity, enforced in C#.**
-- C# does not rely on the model to change the category. If the current message names exactly one catalog
-  category (matched against the Hebrew names in the `Categories` table, with singular/plural forms, ignoring
-  negated mentions), and the resulting filters search a different category, the change is rejected.
-  The agent must then set the category or ask.
-- Every card, recommendation or alternative, is re-checked against the active hard filters before it is shown.
-- A rejected search changes nothing: it leaves no new filters, no new filter version and no receipt. The agent
-  gets an explicit error ("Set category to 'shoes'") and can retry. `find_alternatives` applies the same guard, so
-  alternatives cannot come from the stale category either.
-- If the model keeps repeating the mistake, the run stops at the existing call limits (`MAX_TOOL_CALLS` /
-  `MAX_MODEL_CALLS`). The user then gets an error response with no products.
-
-All conversation state is owned by C#. No extra LLM call is needed for any of this.
-
-Embeddings are stored as `real[]` and compared by cosine similarity in memory over the already-filtered
-candidates. The catalog is small, so pgvector was deliberately not added. Re-indexing is incremental:
-a product is embedded again only when its content hash, model or dimensions change.
-
-## Security decisions
-
-- **Service-to-service authentication** uses Google OIDC ID tokens. The tokens come from the Cloud Run metadata
-  server, so no key files are needed. The audience is checked on both sides, and so is an allowlist of caller
-  service accounts.
-- **The AI service is private.** It is protected twice: by Cloud Run IAM (`run.invoker`) and by token
-  verification inside the app.
-- **`/mcp` lives on the public service.** It is protected at the application level, and only the standard
-  `Authorization` header is read. Client-supplied identity headers are ignored.
-- **The RunId is not authentication.** It only binds tool calls to one chat turn.
-- **Fail closed.** Invalid configuration stops startup in production. Any token-validation error returns 401.
-  Development-only endpoints are not mapped in production.
-- **Rate limiting** applies to `POST /api/chat` (10/min per client) and to the session endpoints (20/min per
-  client). Over the limit, the API returns HTTP 429 with `Retry-After`. MCP, health checks and static files have
-  no limit.
-- **The database runtime user (`smartshop_runtime`) has the minimum grants.** Catalog and embeddings tables are
-  read-only, and there is no DDL. Migrations, seeding and indexing run as separate Cloud Run Jobs with the admin
-  user.
-- **Logs** are structured JSON for Cloud Logging. They never contain tokens, connection strings or prompts.
-  Model failures log only the HTTP status, the error status/reason codes, the model, the location and the
-  request ID.
-
-## Run locally (mock AI — no cloud access needed)
-
-Prerequisites: Docker, .NET 10 SDK, Node 24, Python 3.12.
-
+**חלון 1 — מסד נתונים**
 ```powershell
-# 1. Database
-Copy-Item .env.example .env          # then set your own local password
+git clone https://github.com/sari123456789/smartshop-ai.git
+cd smartshop-ai
+Copy-Item .env.example .env          # הגדירו POSTGRES_PASSWORD מקומי
 docker compose up -d --wait
+```
 
-# 2. Backend (http://127.0.0.1:5187). Set SMARTSHOP_CONNECTION_STRING to your local database first.
+**חלון 2 — שרת C#** (http://127.0.0.1:5187)
+```powershell
 $env:ASPNETCORE_ENVIRONMENT = "Development"
-dotnet run --project backend/SmartShop.Api --no-launch-profile -- --seed              # schema + demo catalog
-dotnet run --project backend/SmartShop.Api --no-launch-profile -- --index-embeddings  # mock embeddings
+$env:SMARTSHOP_CONNECTION_STRING = "Host=127.0.0.1;Port=5432;Database=smartshop;Username=smartshop;Password=<הסיסמה מ-.env>"
+dotnet run --project backend/SmartShop.Api --no-launch-profile -- --seed              # מיגרציות + קטלוג דמו
+dotnet run --project backend/SmartShop.Api --no-launch-profile -- --index-embeddings  # Embeddings מדומים
 dotnet run --project backend/SmartShop.Api --no-launch-profile
+```
 
-# 3. AI service in deterministic mock mode (http://127.0.0.1:8081)
+**חלון 3 — שירות AI** (http://127.0.0.1:8081)
+```powershell
 cd ai-service
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
-$env:AI_MODE = "mock"; .\.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8081
-
-# 4. Frontend (http://localhost:4200, proxies /api to the backend)
-cd frontend; npm ci; npm start
+$env:AI_MODE = "mock"
+.\.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8081
 ```
 
-Mock mode (`AI_MODE=mock`, `Embeddings__Mode=mock`) uses a deterministic model and lexical-hash embeddings. Its
-answers are clearly labelled as mock. To use real Gemini locally, set `AI_MODE=vertex` and
-`GOOGLE_CLOUD_PROJECT`, and sign in with `gcloud auth application-default login`.
+**חלון 4 — Angular**
+```powershell
+cd frontend
+npm ci
+npm start
+```
+פתחו את http://localhost:4200 (צ'אט) ואת http://localhost:4200/catalog (קטלוג).
 
-## Tests
+### מצב Vertex AI (Gemini אמיתי)
+דורש פרויקט GCP עם Vertex AI API מופעל, וזהות עם התפקיד `roles/aiplatform.user`.
+בחלון 3, במקום `AI_MODE=mock`:
+```powershell
+gcloud auth application-default login
+$env:AI_MODE = "vertex"
+$env:GOOGLE_CLOUD_PROJECT  = "<project-id>"
+$env:GOOGLE_CLOUD_LOCATION = "global"
+$env:VERTEX_MODEL          = "gemini-3.5-flash-lite"
+```
+ל-Embeddings אמיתיים בשרת C#: `Embeddings__Mode=vertex`, `Embeddings__Project=<project-id>`.
+אין מפתחות API בקבצים. האימות מתבצע דרך Application Default Credentials.
 
-| Suite | Command | Result (latest local run) |
+---
+
+## בדיקות
+
+| שירות | בדיקות | פקודה |
 |---|---|---|
-| .NET integration (Testcontainers PostgreSQL) | `dotnet test tests/SmartShop.Api.IntegrationTests` | 172 passed |
-| Python (unit + integration against the local API) | `cd ai-service; .\.venv\Scripts\python -m pytest -q` | 72 passed |
-| Angular (Vitest) | `cd frontend; npx ng test --watch=false` | 45 passed |
+| C# (אינטגרציה מול PostgreSQL ב-Testcontainers) | 328 | `dotnet test tests/SmartShop.Api.IntegrationTests` |
+| Python (יחידה, אינטגרציה ו-E2E) | 90 | `cd ai-service; .\.venv\Scripts\python -m pytest -q` |
+| Angular (Vitest) | 55 | `cd frontend; npx ng test --watch=false` |
 
-## Deploy to Google Cloud
+- **C#:** דורש Docker פעיל.
+- **Python:** בדיקות האינטגרציה וה-E2E דורשות שחלונות 2 ו-3 יפעלו במצב Mock, עם מגבלת קצב מוגדלת
+  לצורך בדיקות בלבד:
+  `$env:RateLimiting__ChatPermitsPerMinute="1000"; $env:RateLimiting__SessionPermitsPerMinute="1000"`
+- **מה נבדק:** חלק מהבדיקות משתמשות ב"מודל מתוסרט" שטועה בכוונה (מזהה מומצא, קטגוריה שגויה,
+  סוג תשובה שגוי), כדי לוודא שהשרת חוסם את הטעות ולא שומר מצב שגוי.
 
-Project `gcp-infra-lab-2026`, region `me-west1`, Artifact Registry repository `smartshop`.
+בנוסף, בוצעו בדיקות קבלה מול Gemini אמיתי בענן, על עשרות תרחישי שיחה, לפני כל גרסה.
 
-```bash
-REG=me-west1-docker.pkg.dev/gcp-infra-lab-2026/smartshop
-docker build -f backend/Dockerfile -t $REG/smartshop-api:v3 .
-docker build -t $REG/smartshop-ai:v3 ai-service
-docker push $REG/smartshop-api:v3 && docker push $REG/smartshop-ai:v3
+---
 
-# The MCP / C#-Python contract changed in v3, so both services switch together:
-# 1) create both revisions without traffic, 2) once both are Ready, move traffic on both.
-for s in smartshop-ai smartshop-api; do
-  gcloud run deploy $s --image $REG/$s:v3 --no-traffic --tag v3 --region me-west1 --project gcp-infra-lab-2026
-done
-gcloud run services update-traffic smartshop-ai  --to-latest --region me-west1 --project gcp-infra-lab-2026
-gcloud run services update-traffic smartshop-api --to-latest --region me-west1 --project gcp-infra-lab-2026
+## החלטות מרכזיות
 
-# Coordinated rollback to the previous pair of revisions:
-gcloud run services update-traffic smartshop-ai  --to-revisions <previous-ai-revision>=100  --region me-west1 --project gcp-infra-lab-2026
-gcloud run services update-traffic smartshop-api --to-revisions <previous-api-revision>=100 --region me-west1 --project gcp-infra-lab-2026
-```
+| החלטה | למה |
+|---|---|
+| **C# הוא מקור האמת. Gemini מבין ומנסח בלבד** | מונע המצאת מוצרים, מחירים ומלאי. כל מוצר שמוצג חייב להופיע באסמכתה של אותו תור ונבדק מחדש מול מסד הנתונים |
+| **שינויי מסננים עם ציטוט ראיה** (Filter Patch) | כל שינוי מסנן חייב לצטט את הודעת הלקוחה, כך שהמודל לא יכול להמציא אילוץ או להשמיט אותו בשקט |
+| **שני שירותים, ו-MCP ביניהם** | ADK זמין ב-Python, והנתונים והאבטחה נשארים ב-C#. התקשורת היא ב-ID tokens, ושירות ה-AI פרטי. הפשרה: פריסה ו-Rollback חייבים להיות מתואמים |
+| **דירוג היברידי** (סמנטי 0.4, מילולי 0.6) | Embeddings בלבד דירגו גרוע בעברית. המשקל נבחר במדידת Precision/Recall על סט שאילתות מתויג (`eval/`) |
+| **ראיה לכל העדפה רכה** | "נוח להליכה" מוצג כמתאים רק כשיש ציטוט מתיאור המוצר. אחרת המוצר מוצג כחלופה, עם פירוט מה אומת ומה לא |
+| **ניסוח של Gemini עם שומר הודעה ו-Fallback** | תשובות טבעיות במקום תבניות. השומר בודק סתירות לעובדות (מחיר שגוי, מוצר שלא מוצג, "לא מצאתי" כשיש תוצאות). אם הוא נכשל, מוצג ניסוח דטרמיניסטי בטוח. נבחר על פני קריאת LLM נוספת, שהייתה מוסיפה זמן ועלות |
+| **מצב שיחה ועימוד בצד השרת** | "תראי לי עוד" ממשיך את אותו חיפוש בלי כפילויות. מצב נשמר רק כשחיפוש באמת בוצע, ולכן שאלה כללית או בקשה לפריט שאינו בקטלוג לא משנות את המסננים |
+| **ריבוי קטגוריות עם מסננים משותפים** | "חולצות, מעילים ונעליים" ו"כל המוצרים השחורים עד 200" ממומשים בהרחבה של מבנה המסננים, בלי Migration ובלי לשבור סשנים קיימים |
+| **עמוד קטלוג ללא AI** | דפדוף מהיר וזול בכל המוצרים, בלי קריאה למודל |
+| **אין Fallback שקט** | אם Gemini או MCP נכשלים, הלקוחה מקבלת שגיאה ברורה ולא תשובה מדומה |
 
-Environment variables (names only; values live in Cloud Run and Secret Manager):
+תיעוד מפורט של כל שלב נמצא בתיקייה `docs/`.
 
-- **smartshop-api:**
-  - `SMARTSHOP_CONNECTION_STRING`, taken from Secret Manager
-  - `Mcp__Enabled`
-  - `ServiceAuth__Audience`, `ServiceAuth__AllowedCallers__0`
-  - `Ai__BaseUrl`, `Ai__Audience`
-  - `Embeddings__Mode`, `Embeddings__Project`
-  - optional: `RateLimiting__ChatPermitsPerMinute`, `RateLimiting__SessionPermitsPerMinute`
-- **smartshop-ai:**
-  - `AI_MODE`
-  - `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `VERTEX_MODEL`
-  - `SERVICE_AUTH_AUDIENCE`, `SERVICE_AUTH_ALLOWED_CALLERS`
-  - `MCP_URL`, `MCP_AUTH_AUDIENCE`
+---
 
-Admin operations run as Cloud Run Jobs with the same API image: `--migrate`, `--seed`, `--index-embeddings`.
+## מה לא הספקתי ומגבלות ידועות
 
-More detail: [docs/phase7a-production-readiness.md](docs/phase7a-production-readiness.md).
+- **דרישות שונות לכל קטגוריה** ("נעליים לבנות עד 300 וחולצה שחורה עד 150"): המערכת לא ממזגת
+  אותן אלא מסבירה ושואלת במה להתחיל. חיפושים עצמאיים במקביל לא מומשו.
+- **"לבנות":** במשפט "נעלי ספורט לבנות" המילה מתפרשת כצבע לבן, בלי שאלת הבהרה. בקטלוג אין
+  מוצרים לילדות.
+- **השהיית Gemini:** חלק מהקריאות למודל נמשכות עשרות שניות, ונגמרות לעיתים ב-Timeout.
+  מדידות הזמן מראות שהעיכוב בקריאות למודל ולא בשרת או במסד הנתונים. הסיבה עדיין לא הוכחה.
+- **ריבוי קטגוריות:** המודל לא תמיד משתמש בחוזה החדש בצורה הנכונה (למשל שולח כמה שינויי
+  קטגוריה נפרדים, שנדחים), וזה מוסיף סבב נוסף מול המודל.
+- **שומר ההודעה הוא היוריסטי:** הוא תופס סוגי סתירות מוגדרים, אבל לא מילים נרדפות
+  ("מחממים" במקום "חם").
+- **כמה תכונות מאותו סוג** ("נוחות וקלות") נשמרות כערך אחד.
 
-## Status
+## מה הייתי משפרת
 
-**Verified in production** (from Cloud Logging, 2026-12-13):
-- Session creation (201) and the catalog endpoints (200).
-- A full chat turn (200). On that turn, the API called the private AI service with an ID token, the agent called
-  Gemini on Vertex AI, and MCP `search_products` ran through authenticated `/mcp`.
-- Semantic re-ranking with Vertex embeddings.
-- PostgreSQL reads and writes from the API service. The configured database user was not inspected.
-
-**Known limitations:**
-- One follow-up turn failed with HTTP 403 from Gemini (`model_unavailable`), and the cause is still under
-  investigation. Structured error logging was added to capture the reason code.
-- Not yet verified in production: multi-turn context carry-over, the “no matching products” flow, live 429
-  responses, and live `/mcp` rejection of unauthenticated calls. These are covered by automated tests locally.
-- Rate limits are counted in memory per instance. With N instances, one client can get up to N × the limit.
-- Expired sessions and messages are not purged yet.
-- Synonyms are not accepted as evidence. A product described as "ליום ארוך" is ranked high for "הליכה ממושכת" but
-  is shown as an alternative without evidence. This is a deliberately conservative rule.
-- Negation handling is a fixed window (3 words after לא/אין/בלי/ללא/אינו...). Long-distance or implicit negation
-  is not detected.
-- Category detection uses the catalog's Hebrew category names only. A message that names a product type
-  without using a category word ("סניקרס", "מגפונים") is not enforced and relies on the model.
-- Tool arguments are not logged (they contain user words). Searches log only catalog slugs, field names and
-  counts.
-- "Show more" skips only the products from the previous answer. A third request may repeat products from the first.
-- The evaluation set is small (16 queries, a 40-product catalog, one annotator). It shows a direction, not a
-  statistical guarantee.
-- The v3 behaviour with Gemini (quote selection, intent handling) is covered locally only with the deterministic
-  mock model. It still needs manual checks on the live site.
-
-**Future improvements:**
-- A scheduled cleanup job.
-- A distributed rate limit (Redis or Cloud Armor).
-- pgvector for a larger catalog.
-- Streaming responses.
-- A CI pipeline with Cloud Build.
+- **אמינות:** איחוד אוטומטי של שינויי קטגוריה כפולים, Timeout עם ניסיון חוזר, ובחינת מודל או
+  אזור אחרים ב-Vertex.
+- **ביצועים:** קיצור ההנחיות וההקשר שנשלחים למודל, והצגת התשובה בזרם (streaming).
+- **חיפוש:** חיפושים עצמאיים לכל קטגוריה, ושאלת הבהרה במקרים דו-משמעיים.
+- **תשתיות:** CI שמריץ את כל 473 הבדיקות, משימה שמנקה סשנים ישנים, וגיבויים אוטומטיים למסד הנתונים.

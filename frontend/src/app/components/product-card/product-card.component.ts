@@ -33,13 +33,32 @@ const AVAILABILITY_LABELS: Record<Availability, string> = {
         <div><dt>מחיר</dt><dd class="price">₪{{ product().price | number: '1.0-2' }}</dd></div>
       </dl>
       <p class="availability" [class]="'availability ' + product().availability">{{ availabilityLabel() }}</p>
-      @if (product().preferenceMatch === 'matched') {
-        <p class="match matched"><strong>מתאים להעדפה:</strong> „{{ product().matchReason }}”</p>
+      @if (product().preferenceMatch === 'matched' || product().preferenceMatch === 'partial') {
+        <!-- לכל העדפה בנפרד: מה אומת ובאיזה ציטוט מהקטלוג, ומה לא אומת -->
+        <ul class="match" [class.matched]="product().preferenceMatch === 'matched'" [class.partial]="product().preferenceMatch === 'partial'">
+          @for (item of product().evidence ?? []; track item.preference) {
+            <li><strong>{{ item.preference }}:</strong> „{{ item.quote }}”</li>
+          }
+          @for (preference of product().unverifiedPreferences ?? []; track preference) {
+            <li class="missing"><strong>{{ preference }}:</strong> לא אומת בתיאור המוצר</li>
+          }
+        </ul>
       } @else if (product().preferenceMatch === 'unverified') {
         <p class="match unverified">עומד במסננים, אך אין בתיאור ראיה להעדפה</p>
       }
       @if (product().difference) {
         <p class="difference"><strong>הבדל מהבקשה:</strong> {{ product().difference }}</p>
+      }
+      @if (product().otherOptions?.length) {
+        <!-- וריאנטים נוספים של אותו מוצר: כרטיס אחד למוצר, בלי כפילויות -->
+        <div class="options">
+          <strong>אפשרויות נוספות:</strong>
+          <ul>
+            @for (option of product().otherOptions; track option.variantId) {
+              <li>{{ option.color }} · מידה {{ option.size }} · ₪{{ option.price | number: '1.0-2' }}@if (option.difference) { · {{ option.difference }} }</li>
+            }
+          </ul>
+        </div>
       }
       @if (actionable()) {
         <div class="actions">
@@ -70,6 +89,11 @@ const AVAILABILITY_LABELS: Record<Availability, string> = {
     .match { margin: 0; font-size: .85rem; border-radius: 8px; padding: .3rem .5rem; }
     .match.matched { background: var(--accent-soft); color: var(--accent); }
     .match.unverified { color: var(--muted); border: 1px dashed var(--border); }
+    .match.partial { color: var(--alt); border: 1px dashed var(--alt); }
+    ul.match { list-style: none; display: flex; flex-direction: column; gap: .15rem; }
+    .match .missing { color: var(--muted); }
+    .options { font-size: .8rem; color: var(--muted); }
+    .options ul { margin: .2rem 0 0; padding-inline-start: 1rem; }
     .actions { display: flex; gap: .5rem; margin-top: auto; }
   `,
 })

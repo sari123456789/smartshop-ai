@@ -52,14 +52,17 @@ public sealed class GroundedSearchTests(CatalogDatabaseFixture fixture) : IClass
     {
         await using var db = Db();
         var first = await SearchAsync("נעליים", new SearchFilters { Category = "shoes" }, null, limit: 3);
-        var shown = first.Results.Select((item, index) => new ResultReference(index + 1, item.Variants[0].VariantId, item.ProductId, ResultKind.Exact)).ToList();
+        var shown = first.Results.Select(item => item.ProductId).ToList();
+        var filters = new SearchFilters { Category = "shoes" };
+        var state = new WorkingState { Filters = filters, SearchKey = SearchKeys.For(filters, new Dictionary<string, string>()), ShownProductIds = shown };
 
-        var runId = await CreateRunAsync(db, new WorkingState { Filters = new SearchFilters { Category = "shoes" }, PreviousResults = shown }, "תראה לי עוד");
-        var more = await Tools(db).SearchAsync(runId, [], 3, default, excludeShown: true);
+        var runId = await CreateRunAsync(db, state, "תראה לי עוד");
+        var more = await Tools(db).SearchAsync(runId, [], 3, default, SearchIntents.More, "עוד");
 
         Assert.Equal("ok", more.Status);
+        Assert.Equal(SearchIntents.More, more.Intent);
         Assert.NotEmpty(more.Results);
-        Assert.Empty(more.Results.Select(item => item.ProductId).Intersect(shown.Select(item => item.ProductId)));
+        Assert.Empty(more.Results.Select(item => item.ProductId).Intersect(shown));
         Assert.Equal(3, more.ExcludedShown);
     }
 
@@ -176,9 +179,95 @@ public sealed class GroundedSearchTests(CatalogDatabaseFixture fixture) : IClass
 
         var decision = await Validator().ValidateAsync(state, receipts, Recommend((results[0].Variants[0].VariantId, "")), default);
 
-        Assert.Equal("מצאתי מוצר אחד שעומד בכל המסננים:", decision.Message);
+        Assert.StartsWith("מצאתי מוצר אחד שעומד בכל המסננים:", decision.Message);
         Assert.Null(Assert.Single(decision.Products).PreferenceMatch);
     }
+
+    // ---- ראיות לכל העדפה בנפרד (במקום Any) ----
+
+    [Fact]
+    public async Task EveryPreferenceNeedsItsOwnEvidence() // תרחיש פרודקשן: העדפה אחת אומתה וכל המוצר סומן "מתאים"
+    {
+        var (state, receipts, results) = await SearchAndLoadAsync("נעליים נוחות וקלות", Preference("נוחות"), Preference("קלות", "preference.style"));
+        var classic = Variant(results, "Classic Comfort");
+
+        // רק "נוחות" מאומת ל-Classic Comfort; על "קלות" אין ראיה בטקסט שלו.
+        var decision = await Validator().ValidateAsync(state, receipts, Recommend((classic, "נוחות")), default);
+
+        Assert.Empty(decision.Products);
+        Assert.Equal(ResponseTypes.Alternatives, decision.ResponseType);
+        var card = Assert.Single(decision.Alternatives);
+        Assert.Equal(PreferenceMatches.Partial, card.PreferenceMatch);
+        Assert.Equal(["נוחות"], card.VerifiedPreferences);
+        Assert.Equal(["קלות"], card.UnverifiedPreferences);
+        Assert.Contains("בכל ההעדפות", decision.Message);
+    }
+
+    [Fact]
+    public async Task ExplicitPerPreferenceEvidenceMakesAFullMatch()
+    {
+        var (state, receipts, results) = await SearchAndLoadAsync("נעליים קלות, נושם", Preference("קלות"), Preference("נושם", "preference.style"));
+        var runner = Variant(results, "Northline Runner");
+
+        var decision = await Validator().ValidateAsync(state, receipts, new AiChatResponse
+        {
+            ResponseType = ResponseTypes.Recommendations,
+            RecommendedVariantIds = [runner],
+            RecommendationEvidence = [new(runner, "נעלי ריצה קלות", "preference.feature"), new(runner, "נושם", "preference.style")]
+        }, default);
+
+        var card = Assert.Single(decision.Products);
+        Assert.Equal(PreferenceMatches.Matched, card.PreferenceMatch);
+        Assert.Empty(card.UnverifiedPreferences!);
+    }
+
+    [Fact]
+    public async Task EvidenceTaggedForAnotherPreferenceDoesNotCount()
+    {
+        var (state, receipts, results) = await SearchAndLoadAsync("נעליים קלות, נושם", Preference("קלות"), Preference("נושם", "preference.style"));
+        var runner = Variant(results, "Northline Runner");
+
+        // ציטוט אמיתי שמכסה "קלות", אבל המודל שייך אותו להעדפה style.
+        var decision = await Validator().ValidateAsync(state, receipts, new AiChatResponse
+        {
+            ResponseType = ResponseTypes.Recommendations,
+            RecommendedVariantIds = [runner],
+            RecommendationEvidence = [new(runner, "נעלי ריצה קלות", "preference.style")]
+        }, default);
+
+        Assert.Equal(PreferenceMatches.Unverified, Assert.Single(decision.Alternatives).PreferenceMatch);
+    }
+
+    [Fact]
+    public async Task LimitationCompoundPreferenceNeedsOneQuoteCoveringEveryTerm()
+    {
+        // מגבלה מתועדת: "נוחות וקלות" כהעדפה אחת דורשת ציטוט אחד שמכיל את שתי המילים. במוצר שבו "נוחות" מופיעה
+        // אבל "קלות" לא - הכול unverified, ולא "חלקי". פיצול לשני שדות (feature + style) נותן partial, אבל זה
+        // ניצול של שדה style לתכונה שאינה סגנון: עד ארבע תכונות (שדה לכל סוג) ולא שתיים מאותו סוג.
+        var (state, receipts, results) = await SearchAndLoadAsync("נעליים נוחות וקלות", Preference("נוחות וקלות"));
+        var classic = Variant(results, "Classic Comfort");
+        var compound = await Validator().ValidateAsync(state, receipts, Recommend((classic, "נוחות")), default);
+        Assert.Equal(PreferenceMatches.Unverified, Assert.Single(compound.Alternatives).PreferenceMatch);
+
+        var (splitState, splitReceipts, splitResults) = await SearchAndLoadAsync("נעליים נוחות וקלות", Preference("נוחות"), Preference("קלות", "preference.style"));
+        var split = await Validator().ValidateAsync(splitState, splitReceipts, Recommend((Variant(splitResults, "Classic Comfort"), "נוחות")), default);
+        Assert.Equal(PreferenceMatches.Partial, Assert.Single(split.Alternatives).PreferenceMatch);
+    }
+
+    [Fact]
+    public async Task NegatedQuoteIsNotEvidence()
+    {
+        var (state, receipts, results) = await SearchAndLoadAsync("נעליים קלות", Preference("קלות"));
+        var runner = Variant(results, "Northline Runner");
+
+        var decision = await Validator().ValidateAsync(state, receipts, Recommend((runner, "לא קלות")), default);
+
+        Assert.Empty(decision.Products);
+        Assert.Equal(PreferenceMatches.Unverified, Assert.Single(decision.Alternatives).PreferenceMatch);
+    }
+
+    private static FilterChange Preference(string value, string field) =>
+        new() { Field = field, Op = "set", Value = value, Evidence = value };
 
     private static FilterChange Preference(string value) =>
         new() { Field = "preference.feature", Op = "set", Value = value, Evidence = value };
@@ -193,11 +282,12 @@ public sealed class GroundedSearchTests(CatalogDatabaseFixture fixture) : IClass
         RecommendationEvidence = picks.Select(pick => new RecommendationEvidence(pick.VariantId, pick.Quote)).ToList()
     };
 
-    private async Task<(WorkingState State, List<ToolReceipt> Receipts, IReadOnlyList<AgentProductItem> Results)> SearchAndLoadAsync(string message, FilterChange? preference)
+    private async Task<(WorkingState State, List<ToolReceipt> Receipts, IReadOnlyList<AgentProductItem> Results)> SearchAndLoadAsync(string message, params FilterChange?[] preferences)
     {
         await using var db = Db();
         var runId = await CreateRunAsync(db, new WorkingState { Filters = new SearchFilters { Category = "shoes" } }, message);
-        var result = await Tools(db).SearchAsync(runId, preference is null ? [] : [preference], 10, default);
+        var result = await Tools(db).SearchAsync(runId, (preferences ?? []).OfType<FilterChange>().ToArray(), 10, default);
+        Assert.True(result.Status == "ok", string.Join(" | ", result.Errors));
         db.ChangeTracker.Clear();
         var run = await db.AgentRuns.AsNoTracking().SingleAsync(item => item.RunId == runId);
         return (AgentJson.Deserialize<WorkingState>(run.WorkingStateJson), AgentJson.Deserialize<List<ToolReceipt>>(run.ToolReceiptsJson), result.Results);

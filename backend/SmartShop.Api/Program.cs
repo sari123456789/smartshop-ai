@@ -102,7 +102,8 @@ if (app.Environment.IsDevelopment())
 }
 
 // Serves the built Angular app (index.html + hashed assets) from the web root, same origin as /api.
-// The app has no client-side routes, so no SPA fallback is mapped and unknown /api paths still return 404.
+// The only client-side route is /catalog (mapped explicitly below); there is no catch-all fallback,
+// so unknown /api and /mcp paths still return 404.
 app.UseForwardedHeaders();
 app.UseDefaultFiles();
 app.UseStaticFiles();
@@ -159,6 +160,9 @@ if (args.Contains(AdminCommands.Seed, StringComparer.OrdinalIgnoreCase))
     await DbSeeder.SeedAsync(db);
     return;
 }
+
+// עמוד הקטלוג של Angular (ניתוב בצד הלקוח): רענון או קישור ישיר ל-/catalog מגיש את index.html. נתיב מפורש בלבד.
+app.MapFallbackToFile("/catalog", "index.html");
 
 app.Run();
 

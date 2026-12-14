@@ -10,6 +10,33 @@ public sealed class CatalogService(SmartShopDbContext db) : ICatalogService
 {
     public async Task<IReadOnlyList<ProductCatalogDto>> SearchAsync(CatalogSearchRequest request, CancellationToken cancellationToken)
     {
+        var (products, variants) = Matching(request);
+        var productRows = await products
+            .OrderBy(product => product.Name)
+            .ThenBy(product => product.Id)
+            .Skip(request.Offset)
+            .Take(request.Limit)
+            .Select(product => new ProductRow(
+                product.Id,
+                product.Name,
+                product.Description,
+                product.Category.NameHe,
+                product.Category.Slug,
+                product.TargetAudience,
+                product.Tags,
+                product.ImagePath))
+            .ToListAsync(cancellationToken);
+        var productsWithVariants = await BuildProductsAsync(productRows, variants, cancellationToken);
+        return productsWithVariants.Where(product => product.Variants.Count > 0).ToArray();
+    }
+
+    public Task<int> CountAsync(CatalogSearchRequest request, CancellationToken cancellationToken) =>
+        Matching(request).Products.CountAsync(cancellationToken);
+
+    // שאילתת הסינון המשותפת לחיפוש ולספירה, כדי ששתיהן יסכימו תמיד על אותה קבוצת מוצרים:
+    // מוצרים שיש להם לפחות וריאנט אחד שעובר את כל המסננים, יחד עם שאילתת הווריאנטים עצמה.
+    private (IQueryable<Product> Products, IQueryable<ProductVariant> Variants) Matching(CatalogSearchRequest request)
+    {
         ArgumentNullException.ThrowIfNull(request);
         Validator.ValidateObject(request, new ValidationContext(request), validateAllProperties: true);
 
@@ -42,9 +69,12 @@ public sealed class CatalogService(SmartShopDbContext db) : ICatalogService
         }
 
         var products = db.Products.AsNoTracking().Where(product => product.IsActive);
-        if (!string.IsNullOrWhiteSpace(request.Category))
+        // קבוצת קטגוריות: Category (ה-API הציבורי) ו/או Categories (הסוכן). בלי אף אחת - כל הקטלוג.
+        var categories = (request.Categories ?? []).Append(request.Category)
+            .Where(slug => !string.IsNullOrWhiteSpace(slug)).Select(slug => slug!).Distinct().ToArray();
+        if (categories.Length > 0)
         {
-            products = products.Where(product => product.Category.Slug == request.Category);
+            products = products.Where(product => categories.Contains(product.Category.Slug));
         }
         if (!string.IsNullOrWhiteSpace(request.TargetAudience))
         {
@@ -53,22 +83,7 @@ public sealed class CatalogService(SmartShopDbContext db) : ICatalogService
             products = products.Where(product => product.TargetAudience == request.TargetAudience || (includeUnisex && product.TargetAudience == "unisex"));
         }
 
-        var productRows = await products.Where(product => variants.Any(variant => variant.ProductId == product.Id))
-            .OrderBy(product => product.Name)
-            .ThenBy(product => product.Id)
-            .Take(request.Limit)
-            .Select(product => new ProductRow(
-                product.Id,
-                product.Name,
-                product.Description,
-                product.Category.NameHe,
-                product.Category.Slug,
-                product.TargetAudience,
-                product.Tags,
-                product.ImagePath))
-            .ToListAsync(cancellationToken);
-        var productsWithVariants = await BuildProductsAsync(productRows, variants, cancellationToken);
-        return productsWithVariants.Where(product => product.Variants.Count > 0).ToArray();
+        return (products.Where(product => variants.Any(variant => variant.ProductId == product.Id)), variants);
     }
 
     public async Task<ProductCatalogDto?> GetByIdAsync(int id, CancellationToken cancellationToken)

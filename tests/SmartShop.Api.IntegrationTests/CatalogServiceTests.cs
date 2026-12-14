@@ -60,6 +60,28 @@ public sealed class CatalogServiceTests(CatalogDatabaseFixture fixture) : IClass
     }
 
     [Fact]
+    public async Task OffsetPagesThroughTheWholeCatalogWithoutDuplicates()
+    {
+        // עמוד הקטלוג: עמודים של 12 לפי סדר קבוע, עד שהעמוד חוזר קצר - בלי כפילויות ובלי לדלג על מוצר.
+        await using var db = new SmartShopDbContext(fixture.Options);
+        var service = new CatalogService(db);
+        var all = await service.SearchAsync(new CatalogSearchRequest { Limit = 100 }, default);
+        var paged = new List<int>();
+        for (var offset = 0; ; offset += 12)
+        {
+            var page = await service.SearchAsync(new CatalogSearchRequest { Limit = 12, Offset = offset }, default);
+            paged.AddRange(page.Select(product => product.Id));
+            if (page.Count < 12)
+            {
+                break;
+            }
+        }
+        Assert.Equal(all.Select(product => product.Id), paged);
+        var negative = new CatalogSearchRequest { Offset = -1 };
+        Assert.Throws<ValidationException>(() => Validator.ValidateObject(negative, new ValidationContext(negative), true));
+    }
+
+    [Fact]
     public async Task MaximumPriceFiltersVariants()
     {
         await using var db = new SmartShopDbContext(_options);

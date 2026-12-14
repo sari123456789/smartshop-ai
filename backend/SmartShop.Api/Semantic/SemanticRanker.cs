@@ -17,7 +17,8 @@ public static class RankingStatus
 // Score orders the candidates: the hybrid of SemanticScore (cosine) and LexicalScore (term coverage).
 public sealed record RankedProduct(ProductCatalogDto Product, double? Score, double? SemanticScore = null, double? LexicalScore = null);
 
-public sealed record RankingResult(string Status, IReadOnlyList<RankedProduct> Products, IReadOnlyList<int> MissingEmbeddingProductIds);
+// EmbeddingMs: זמן קריאת ה-Embedding של השאילתה בלבד (Vertex), לאבחון זמני תגובה. 0 כשלא בוצעה קריאה.
+public sealed record RankingResult(string Status, IReadOnlyList<RankedProduct> Products, IReadOnlyList<int> MissingEmbeddingProductIds, long EmbeddingMs = 0);
 
 /// <summary>
 /// Ranks products that ALREADY passed every hard filter. It can only reorder candidates, never add any.
@@ -58,7 +59,9 @@ public sealed class SemanticRanker(SmartShopDbContext db, IEmbeddingProvider pro
             return new RankingResult(RankingStatus.MissingEmbeddings, candidates.Select(product => new RankedProduct(product, null)).ToArray(), missing);
         }
 
+        var embeddingStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         var query = (await provider.EmbedAsync([BuildQuery(preferences)], EmbeddingTask.Query, cancellationToken)).Single();
+        var embeddingMs = (long)System.Diagnostics.Stopwatch.GetElapsedTime(embeddingStarted).TotalMilliseconds;
         if (query.Length != provider.Dimensions)
         {
             throw new EmbeddingUnavailableException("The query embedding has unexpected dimensions.");
@@ -82,7 +85,7 @@ public sealed class SemanticRanker(SmartShopDbContext db, IEmbeddingProvider pro
             .Concat(candidates.Where(product => !stored.ContainsKey(product.Id)).Select(product => new RankedProduct(product, null)))
             .ToArray();
 
-        return new RankingResult(missing.Length == 0 ? RankingStatus.Semantic : RankingStatus.PartialMissingEmbeddings, ranked, missing);
+        return new RankingResult(missing.Length == 0 ? RankingStatus.Semantic : RankingStatus.PartialMissingEmbeddings, ranked, missing, embeddingMs);
     }
 
     private static Dictionary<int, double> LexicalScores(IReadOnlyList<ProductCatalogDto> products, IReadOnlyDictionary<string, string> preferences)

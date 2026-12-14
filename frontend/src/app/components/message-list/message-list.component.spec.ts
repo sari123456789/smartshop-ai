@@ -30,6 +30,23 @@ describe('MessageListComponent', () => {
     expect(element.querySelector('.badge.alt')).not.toBeNull();
   });
 
+  it('shows the pagination facts separately and offers "more" only on the latest list', () => {
+    const element = render([
+      entry({ id: 1, responseType: 'recommendations', products: [product()], summary: { shown: 5, total: 12, hasMore: true }, actionable: false }),
+      entry({ id: 2, responseType: 'recommendations', products: [product()], summary: { shown: 10, total: 12, hasMore: true }, actionable: true }),
+    ]);
+    const summaries = element.querySelectorAll('.summary');
+    expect(summaries[1].textContent).toContain('הוצגו 10 מתוך 12');
+    expect(summaries[0].querySelector('.more')).toBeNull();
+    expect(summaries[1].querySelector('.more')).not.toBeNull();
+  });
+
+  it('reports exhausted results instead of an empty-results line', () => {
+    const element = render([entry({ responseType: 'no_matches', summary: { shown: 12, total: 12, hasMore: false } })]);
+    expect(element.querySelector('.summary')?.textContent).toContain('אין תוצאות נוספות');
+    expect(element.querySelector('.empty')).toBeNull();
+  });
+
   it('highlights clarification questions and empty results', () => {
     const element = render([
       entry({ id: 1, responseType: 'clarification', text: 'איזה סוג מוצר?' }),

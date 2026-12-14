@@ -9,6 +9,7 @@ export type ResponseType =
   | 'no_matches'
   | 'out_of_scope'
   | 'reset'
+  | 'conversational'
   | 'error';
 
 export type AiMode = 'mock' | 'vertex' | 'unknown';
@@ -26,7 +27,12 @@ export type ChatErrorCode =
   | 'limit_exceeded';
 
 export interface SearchFilters {
+  /** תאימות: מתמלא רק כשיש קטגוריה אחת. מקור האמת הוא categories / allCategories. */
   category: string | null;
+  /** קבוצת סוגי המוצרים בחיפוש (ממוינת). null = טרם הוגדר. */
+  categories?: string[] | null;
+  /** חיפוש מפורש בכל הקטלוג. */
+  allCategories?: boolean;
   color: string | null;
   size: string | null;
   sizeType: string | null;
@@ -54,10 +60,31 @@ export interface ProductCard {
   availability: Availability;
   imagePath: string | null;
   difference: string | null;
-  /** Only with soft preferences: "matched" = verified catalog evidence, "unverified" = passes filters only. */
-  preferenceMatch?: 'matched' | 'unverified' | null;
+  /** Only with soft preferences: "matched" = every preference verified, "partial" = some, "unverified" = passes filters only. */
+  preferenceMatch?: 'matched' | 'partial' | 'unverified' | null;
   /** Verified catalog text supporting the preference (never model-written). */
   matchReason?: string | null;
+  /** פירוט לכל העדפה: אילו אומתו מול טקסט המוצר ואילו לא. */
+  verifiedPreferences?: string[] | null;
+  unverifiedPreferences?: string[] | null;
+  /** הראיה לכל העדפה שאומתה: ההעדפה והציטוט מטקסט המוצר בקטלוג. */
+  evidence?: PreferenceEvidence[] | null;
+  /** וריאנטים נוספים של אותו מוצר (בחלופות) - כרטיס אחד למוצר. */
+  otherOptions?: VariantChoice[] | null;
+}
+
+export interface PreferenceEvidence {
+  preference: string;
+  quote: string;
+}
+
+export interface VariantChoice {
+  variantId: number;
+  color: string;
+  size: string;
+  price: number;
+  availability: 'in_stock' | 'low_stock' | 'out_of_stock' | string;
+  difference: string | null;
 }
 
 export interface ChatRequest {
@@ -79,6 +106,16 @@ export interface ChatResponse {
   error: { code: ChatErrorCode | string; message: string } | null;
   aiMode: AiMode | string;
   appliedPreferences: Preferences | null;
+  /** עובדות העימוד מ-C# (מוצגות בנפרד מהטקסט): כמה הוצגו, מתוך כמה, והאם יש עוד. */
+  resultSummary?: ResultSummary | null;
+  /** מקור הטקסט: 'model' (ניסוח Gemini שעבר אימות) או 'fallback' (ניסוח דטרמיניסטי). */
+  messageSource?: 'model' | 'fallback' | null;
+}
+
+export interface ResultSummary {
+  shown: number;
+  total: number;
+  hasMore: boolean;
 }
 
 export interface CreateSessionResponse {

@@ -17,7 +17,11 @@ public static class LexicalMatcher
     private static readonly HashSet<string> FunctionWords = new(new[]
     {
         "של", "עם", "את", "על", "גם", "או", "אבל", "מאוד", "יותר", "פחות", "משהו", "דבר", "זה", "זו", "כמו",
-        "שיהיה", "שיהיו", "שתהיה", "אני", "רוצה", "מחפש", "מחפשת", "צריך", "צריכה", "the", "a", "an", "and", "or", "for", "with"
+        "שיהיה", "שיהיו", "שתהיה", "אני", "רוצה", "מחפש", "מחפשת", "צריך", "צריכה",
+        // מילות בקשה ושיח (לא תכונות מוצר): "רק נעליים בבקשה", "תראי לי". "כל" מטופלת בנפרד בזיהוי הכוונה.
+        "רק", "לי", "בבקשה", "תראה", "תראי", "הראה", "הראי", "שבקטלוג",
+        // מילות חיבור ברשימה ("נעליים וגם חולצות").
+        "וגם", "וכן", "the", "a", "an", "and", "or", "for", "with"
     }.SelectMany(Words), StringComparer.Ordinal);
 
     /// <summary>Lower-cased words with final Hebrew letters normalized; punctuation separates words.</summary>

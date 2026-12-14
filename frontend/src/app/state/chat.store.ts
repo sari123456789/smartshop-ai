@@ -86,6 +86,14 @@ export class ChatStore {
     return this.send(`פרטים על מוצר ${position}`);
   }
 
+  /**
+   * כפתור "עוד": שולח הודעת שיחה רגילה. העימוד עצמו נשאר ב-C# (intent=more ו-ShownProductIds בסשן) -
+   * אין כאן מקור אמת נוסף לעימוד.
+   */
+  requestMore(): boolean {
+    return this.send('תראה לי עוד');
+  }
+
   requestAvailability(position: number): boolean {
     return this.send(`האם מוצר ${position} במלאי?`);
   }
@@ -131,6 +139,7 @@ export class ChatStore {
       alternatives: response.alternatives,
       clarification: response.clarification?.question,
       actionable: isNewList,
+      summary: response.resultSummary ?? null,
     });
   }
 
@@ -193,7 +202,10 @@ export class ChatStore {
         chips.push({ key, label, value, kind: 'filter' });
       }
     };
-    add('category', 'קטגוריה', filters.category ? (this.categoryLabels()[filters.category] ?? filters.category) : null);
+    // היקף הקטגוריות: כל הקטלוג, או רשימת סוגי המוצרים בשמותיהם בעברית (תאימות: category יחיד מגרסה קודמת).
+    const categories = filters.categories?.length ? filters.categories : filters.category ? [filters.category] : [];
+    add('category', categories.length > 1 ? 'קטגוריות' : 'קטגוריה',
+      filters.allCategories ? 'כל הקטלוג' : categories.map((slug) => this.categoryLabels()[slug] ?? slug).join(', ') || null);
     add('color', 'צבע', filters.color ? (this.colorLabels()[filters.color] ?? filters.color) : null);
     add('size', 'מידה', filters.size);
     add('targetAudience', 'קהל', filters.targetAudience ? (AUDIENCE_LABELS[filters.targetAudience] ?? filters.targetAudience) : null);

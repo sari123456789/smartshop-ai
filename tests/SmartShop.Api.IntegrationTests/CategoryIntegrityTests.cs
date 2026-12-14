@@ -28,7 +28,7 @@ public sealed class CategoryIntegrityTests(CatalogDatabaseFixture fixture) : ICl
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task ModelThatKeepsThePreviousCategoryIsRejectedForEveryCategoryPair()
+    public async Task ModelThatForgetsTheNewCategoryNeverSearchesThePreviousOne()
     {
         var names = await CategoryNamesAsync();
         foreach (var (previous, requested) in Pairs(names.Keys))
@@ -37,12 +37,22 @@ public sealed class CategoryIntegrityTests(CatalogDatabaseFixture fixture) : ICl
             var state = new WorkingState { Filters = new SearchFilters { Category = previous }, Preferences = new() { ["feature"] = "קלות" } };
             var runId = await CreateRunAsync(db, state, names[requested]);
 
-            // The model forgot to change the category (e.g. sent only a preference or nothing).
-            var result = await Tools(db).SearchAsync(runId, [], 5, default);
+            // המודל "שכח" לשנות קטגוריה (לא שלח שינויים). הודעה שהיא רק שם קטגוריה = browse_all דטרמיניסטי:
+            // C# עובר לקטגוריה שנאמרה ומנקה את ההעדפות - אף פעם לא מחפש בקטגוריה הקודמת.
+            var forgot = await Tools(db).SearchAsync(runId, [], 5, default);
+            Assert.True(forgot.Status == "ok", $"{previous} -> {requested}: {forgot.Status}");
+            Assert.Equal(SearchIntents.BrowseAll, forgot.Intent);
+            Assert.Equal(requested, forgot.AppliedFilters.Category);
+            Assert.Empty(forgot.Preferences);
+            Assert.All(forgot.Results, item => Assert.Equal(requested, item.CategorySlug));
 
-            Assert.True(result.Status == "rejected", $"{previous} -> {requested}: {result.Status}");
-            Assert.Contains(result.Errors, error => error.Contains($"'{requested}'"));
-            Assert.Empty(result.Results);
+            // המודל שולח במפורש את הקטגוריה הקודמת: נדחה, כי הראיה ("names[requested]") לא מזכירה את הקטגוריה שנשלחה.
+            await using var db2 = Db();
+            var runId2 = await CreateRunAsync(db2, state, names[requested]);
+            var wrong = await Tools(db2).SearchAsync(runId2, [new FilterChange { Field = "category", Op = "set", Value = previous, Evidence = names[requested] }], 5, default);
+            Assert.True(wrong.Status == "rejected", $"{previous} -> {requested}: {wrong.Status}");
+            Assert.Contains(wrong.Errors, error => error.StartsWith("[category_not_in_evidence]") && error.Contains($"'{previous}'"));
+            Assert.Empty(wrong.Results);
         }
     }
 
