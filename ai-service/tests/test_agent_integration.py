@@ -16,7 +16,7 @@ from tests.conftest import (ScriptedLlm, call, create_run, final, function_respo
 
 pytestmark = [pytest.mark.integration, requires_backend]
 
-SEARCH = "אני מחפשת נעליים לבנות במידה 38 עד 300 שקל"
+SEARCH = "אני מחפשת נעליים בצבע לבן במידה 38 עד 300 שקל"
 
 
 async def test_mock_agent_searches_real_catalog_through_authorized_run() -> None:
@@ -130,7 +130,7 @@ async def test_vertex_failure_is_explicit_without_mock_fallback(caplog: pytest.L
     settings = make_settings(ai_mode="vertex", google_cloud_project="p")
     service = AgentService(settings, model_factory=lambda: _BlockedGemini(model="gemini-2.5-flash"))
     with caplog.at_level(logging.WARNING, logger="smartshop"):
-        status, response = await service.chat(make_request("נעליים לבנות", create_run("נעליים לבנות")))
+        status, response = await service.chat(make_request("נעליים בצבע לבן", create_run("נעליים בצבע לבן")))
     model_logs = [record.model_error for record in caplog.records if hasattr(record, "model_error")]
     assert model_logs == [{"requestId": response.request_id, "httpStatus": 418, "status": "BLOCKED", "reason": None,
                            "model": settings.vertex_model, "location": settings.google_cloud_location}]

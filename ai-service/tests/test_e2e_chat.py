@@ -15,7 +15,7 @@ from tests.conftest import BACKEND_URL, requires_full_stack
 
 pytestmark = [pytest.mark.integration, requires_full_stack]
 
-SEARCH = "אני מחפשת נעליים לבנות במידה 38 עד 300 שקל"
+SEARCH = "אני מחפשת נעליים בצבע לבן במידה 38 עד 300 שקל"
 
 
 class Conversation:
@@ -113,7 +113,7 @@ def test_empty_results_are_reported_without_products() -> None:
 
 
 def test_price_alternatives_are_labeled_separately() -> None:
-    body = Conversation().ok("נעליים לבנות במידה 38 עד 200 שקל")
+    body = Conversation().ok("נעליים בצבע לבן במידה 38 עד 200 שקל")
     assert body["responseType"] == "alternatives"
     assert body["products"] == [] and body["alternatives"]
     assert filters(body)["maxPrice"] == 200

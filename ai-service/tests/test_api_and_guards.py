@@ -58,7 +58,7 @@ def test_ai_mode_must_be_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_mock_proposes_changes_with_verbatim_evidence() -> None:
-    message = "אני מחפשת נעליים לבנות במידה 38 עד 300 שקל"
+    message = "אני מחפשת נעליים בצבע לבן במידה 38 עד 300 שקל"
     changes = {change["field"]: change for change in propose_changes(message)}
     assert {field: change["value"] for field, change in changes.items()} == {
         "category": "shoes", "color": "white", "size": "38", "maxPrice": "300",
@@ -116,7 +116,7 @@ def test_ledger_ignores_tool_errors() -> None:
 
 async def test_mcp_unavailable_is_reported() -> None:
     settings = make_settings(mcp_url="http://127.0.0.1:1/mcp", mcp_timeout_seconds=3.0)
-    status, response = await AgentService(settings).chat(make_request("נעליים לבנות"))
+    status, response = await AgentService(settings).chat(make_request("נעליים בצבע לבן"))
     assert status == 503
     assert response.response_type == "error" and response.error_code == "mcp_unavailable"
     assert response.recommended_variant_ids == []
@@ -140,3 +140,11 @@ def test_mock_clears_only_existing_preferences() -> None:
         {"field": "preference.style", "op": "clear", "evidence": "בלי העדפות"},
     ]
     assert propose_changes("בלי העדפות", {}) == []
+
+
+def test_mock_asks_about_ambiguous_word_unless_context_decides():
+    from app.mock_model import _AMBIGUOUS_WORDS, _ambiguity_question
+    question = _AMBIGUOUS_WORDS["לבנות"][1]
+    assert _ambiguity_question("מעילים לבנות", None) == question
+    assert _ambiguity_question("מעילים בצבע לבן", None) is None
+    assert _ambiguity_question("מעילים לבנות", question) is None

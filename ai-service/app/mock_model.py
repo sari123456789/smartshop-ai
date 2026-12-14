@@ -44,7 +44,12 @@ _PREFERENCE_PATTERNS = {
     "preference.occasion": r"לעבודה|לקיץ|לחורף|לערב|לטיולים",
 }
 _CLEAR_PREFERENCES_PATTERN = r"בלי העדפות|לא משנה הסגנון"
-_POSITION_PATTERN = r"(?:מוצר|פריט)\s*(?:מספר\s*)?(\d+)"
+# מילים דו-משמעיות: מילה -> (ביטויים שמכריעים את הכוונה, שאלת הבהרה). Gemini מזהה דו-משמעות באופן כללי
+# (סעיף ד1 בהוראות); המוק מכיר רק את הרשימה הזו.
+_AMBIGUOUS_WORDS = {
+    "לבנות": (r"בצבע|לבן\b|ילדות|לנשים|לגברים", "התכוונת לצבע לבן, או למוצרים לבנות?"),
+}
+_POSITION_PATTERN =r"(?:מוצר|פריט)\s*(?:מספר\s*)?(\d+)"
 _SMALL_TALK_PATTERN = r"(?:שלום|היי|תודה(?: רבה)?|תודה לך)[!.?\s]*"
 _MORE_PATTERN = r"(?:תראה|תראי|הראה|הראי)\s+(?:לי\s+)?עוד|עוד (?:אפשרויות|מוצרים|תוצאות)"
 
@@ -139,6 +144,8 @@ class DeterministicShoppingLlm(BaseLlm):
             if not changes:
                 question = "מה תרצי לשנות בחיפוש?" if approved.get("category") else "איזה סוג מוצר תרצי לחפש?"
                 return _final("clarification", question)
+            if question := _ambiguity_question(message, context.get("pendingClarification")):
+                return _final("clarification", question)
             if not has_category and not is_reset:
                 return _final("clarification", "איזה סוג מוצר תרצי לחפש? למשל נעליים, חולצות, חצאיות, מעילים או תיקים.")
             return _call("search_products", {"changes": changes, "limit": MAX_ITEMS_IN_REPLY})
@@ -178,6 +185,16 @@ class DeterministicShoppingLlm(BaseLlm):
         if last_name == "check_availability" and payload.get("variantId"):
             return _final("availability", "זה מצב המלאי.", referenced=[payload["variantId"]])
         return _final("clarification", "לא מצאתי מוצר במיקום הזה. לאיזה מוצר התכוונת?")
+
+
+def _ambiguity_question(message: str, pending: str | None) -> str | None:
+    """A clarification question when the message has an ambiguous word and nothing disambiguates it."""
+    tokens = {candidate for token in re.findall(r"[֐-׿]+", message) for candidate in _candidates(token)}
+    for word, (disambiguators, question) in _AMBIGUOUS_WORDS.items():
+        # שאלנו כבר את אותה שאלה - לא חוזרים עליה (ממשיכים לפי הקריאה הרגילה).
+        if word in tokens and not re.search(disambiguators, message) and pending != question:
+            return question
+    return None
 
 
 def _user_turn(contents: list[types.Content]) -> tuple[str, dict[str, Any]]:
